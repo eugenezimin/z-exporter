@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import JSZip from "jszip";
+import { describe, expect, it } from "vitest";
+import { writeDocx } from "../src/docx/writer";
+import { escapeHtml, writeHtml } from "../src/html/writer";
+import type { Block, DocumentModel } from "../src/model/types";
+import { PLAIN } from "../src/presets/builtin";
+
+const PNG = Uint8Array.from(
+  atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="),
+  (c) => c.charCodeAt(0),
+);
+const text = (value: string, marks = {}) => ({ kind: "text" as const, text: value, marks });
+const picture = { kind: "image" as const, src: "x", alt: "Fig <1>", width: 200, height: 100, sized: false, data: { type: "png" as const, bytes: PNG } };
+
+const items = Array.from({ length: 11 }, (_, i) => ({ blocks: [{ kind: "paragraph" as const, content: [text(`item ${i + 1}`)] }] }));
+const model: DocumentModel = {
+  title: "T & C",
+  blocks: [
+    { kind: "heading", level: 2, content: [text("Title")] },
+    { kind: "paragraph", content: [text("a "), text("b", { bold: true, italic: true }), text(" "), text("x  y", { code: true }), { kind: "break" }, text("site", { href: "https://e.com/?a=1&b=2" })] },
+    { kind: "list", ordered: true, start: 1, items: [...items.slice(0, 10), { blocks: [...items[10]!.blocks, { kind: "list", ordered: false, start: 1, items: [{ blocks: [{ kind: "paragraph", content: [text("nested")] }] }] }] }] },
+    { kind: "paragraph", content: [picture] },
+    { kind: "code", language: "", lines: ["  <tag>", ""] },
+    { kind: "rule" },
+    { kind: "table", align: [undefined, "right"], columnWidths: [100, 300], header: [{ content: [text("H1")] }, { content: [text("H2")] }], rows: [[{ content: [text("c")] }]] },
+  ],
+};
+
+function parse(html: string): Document {
+  return new DOMParser().parseFromString(html, "text/html");
+}
+
+describe("writeHtml", () => {
+  const doc = parse(writeHtml(model, PLAIN));
+  const pts = (value: string | null | undefined) => Number(/([\d.]+)pt/.exec(value ?? "")?.[1]);
+
+  it("embeds the compiled CSS and escapes the title", () => {
+    expect(doc.title).toBe("T & C");
+    expect(doc.querySelector("style")?.textContent).toContain("@page");
+  });
+
+  it("writes inline formatting, links and breaks", () => {
+    const p = doc.querySelector(".wx-doc > p")!;
+    expect(p.querySelector("strong > em")?.textContent).toBe("b");
+    expect(p.querySelector("code.wx-code")?.textContent).toBe("x  y");
+    expect(p.querySelector("br")).not.toBeNull();
+    expect(p.querySelector("a.wx-link")?.getAttribute("href")).toBe("https://e.com/?a=1&b=2");
+  });
+
+  it("numbers list items and places markers in the shared geometry", () => {
+    const items = [...doc.querySelectorAll("p.wx-li")];
+    expect(items.map((p) => p.querySelector(".wx-marker")?.textContent).slice(0, 11)).toEqual(
+      Array.from({ length: 11 }, (_, i) => `${i + 1}.`),
+    );
+    expect(items[11]?.querySelector(".wx-marker")?.textContent).toBe("◦");
+  });
+
+  it("centers a lone picture and gives it the shared size", () => {
+    const img = doc.querySelector("p.wx-center img") as HTMLImageElement;
+    expect(img.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+    expect(img.alt).toBe("Fig <1>");
+    expect(pts(img.style.width)).toBeCloseTo(451.5, 1);
+  });
+
+  it("keeps code lines exactly and gives empty lines a height", () => {
+    const lines = [...doc.querySelectorAll(".wx-codeline")].map((line) => line.textContent);
+    expect(lines).toEqual(["  <tag>", "​"]);
+  });
+
+  it("aligns table columns and repeats the header in thead", () => {
+    expect(doc.querySelector("thead th")?.textContent).toBe("H1");
+    expect((doc.querySelector("tbody td:nth-child(2)") as HTMLElement).style.textAlign).toBe("right");
+  });
+});
+
+describe("escapeHtml", () => {
+  it("escapes markup characters", () => {
+    expect(escapeHtml(`<a href="x">&</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;");
+  });
+});
+
+describe("the .docx and the HTML share their geometry", () => {
+  const blocks = model.blocks as Block[];
+
+  it("for list indents, column widths and picture sizes", async () => {
+    const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks }, PLAIN));
+    const numbering = (await zip.file("word/numbering.xml")!.async("string")) ?? "";
+    const document = await zip.file("word/document.xml")!.async("string");
+    const html = parse(writeHtml({ title: "t", blocks }, PLAIN));
+
+    // docx adds a default bullet list of its own, so find the level of our decimal list.
+    const [, wordLeft, wordHanging] =
+      /<w:lvl w:ilvl="0"[^>]*><w:start w:val="1"\/><w:numFmt w:val="decimal"\/>.*?<w:ind w:left="(\d+)" w:hanging="(\d+)"\/>/s.exec(numbering)!;
+    const first = html.querySelector("p.wx-li") as HTMLElement;
+    expect(pts(first.style.paddingLeft)).toBeCloseTo(Number(wordLeft) / 20, 2);
+    expect(pts((first.querySelector(".wx-marker") as HTMLElement).style.width)).toBeCloseTo(Number(wordHanging) / 20, 2);
+
+    const tables = document.match(/<w:tbl>.*?<\/w:tbl>/gs)!;
+    const grid = [...tables.at(-1)!.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((m) => Number(m[1]) / 20);
+    const cols = [...html.querySelectorAll("table.wx-table col")].map((col) => pts((col as HTMLElement).style.width));
+    cols.forEach((width, index) => expect(width).toBeCloseTo(grid[index]!, 1));
+
+    const [, cx] = /<wp:extent cx="(\d+)"/.exec(document)!;
+    const img = html.querySelector("img") as HTMLImageElement;
+    expect(pts(img.style.width)).toBeCloseTo(Number(cx) / 12700, 1);
+  });
+});
+
+function pts(value: string | null | undefined) {
+  return Number(/([\d.]+)pt/.exec(value ?? "")?.[1]);
+}
