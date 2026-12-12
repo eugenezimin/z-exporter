@@ -3,6 +3,7 @@
 // are built from, and the result keeps only the tables a PDF reader needs to draw the glyphs.
 
 import type { SfntFont } from "./sfnt";
+import { concat, copyOf, writeSfnt } from "./sfnt-writer";
 
 export interface FontSubset {
   /** A complete TrueType font holding only the kept glyphs. */
@@ -119,76 +120,5 @@ export function subsetFont(font: SfntFont, glyphs: Iterable<number>): FontSubset
   ]);
   for (const tag of KEPT_TABLES) if (!tables.has(tag) && font.tables.has(tag)) tables.set(tag, copy(tag));
 
-  const bytes = writeFont(tables);
-  // The head table's checksum adjustment makes the whole font sum to a fixed value.
-  const headAt = tableOffset(bytes, "head");
-  new DataView(bytes.buffer).setUint32(headAt + 8, (0xb1b0afba - checksum(bytes)) >>> 0);
-  return { bytes, glyphMap };
-}
-
-function writeFont(tables: Map<string, Uint8Array>): Uint8Array {
-  const tags = [...tables.keys()].sort();
-  const count = tags.length;
-  const power = 2 ** Math.floor(Math.log2(count));
-  let offset = 12 + count * 16;
-  const placed = tags.map((tag) => {
-    const data = tables.get(tag)!;
-    const at = offset;
-    offset += Math.ceil(data.length / 4) * 4;
-    return { tag, data, at };
-  });
-  const bytes = new Uint8Array(offset);
-  const view = new DataView(bytes.buffer);
-  view.setUint32(0, 0x00010000);
-  view.setUint16(4, count);
-  view.setUint16(6, power * 16);
-  view.setUint16(8, Math.log2(power));
-  view.setUint16(10, count * 16 - power * 16);
-  placed.forEach(({ tag, data, at }, index) => {
-    const entry = 12 + index * 16;
-    for (let char = 0; char < 4; char += 1) bytes[entry + char] = tag.charCodeAt(char);
-    bytes.set(data, at);
-    view.setUint32(entry + 4, checksum(bytes.subarray(at, at + Math.ceil(data.length / 4) * 4)));
-    view.setUint32(entry + 8, at);
-    view.setUint32(entry + 12, data.length);
-  });
-  return bytes;
-}
-
-function tableOffset(bytes: Uint8Array, tag: string): number {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  for (let index = 0, count = view.getUint16(4); index < count; index += 1) {
-    const entry = 12 + index * 16;
-    if (String.fromCharCode(...bytes.subarray(entry, entry + 4)) === tag) return view.getUint32(entry + 8);
-  }
-  throw new Error(`Font has no ${tag} table`);
-}
-
-/** The TrueType table checksum: the sum of the data as big-endian 32-bit words. */
-function checksum(bytes: Uint8Array): number {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let sum = 0;
-  const whole = bytes.length - (bytes.length % 4);
-  for (let at = 0; at < whole; at += 4) sum = (sum + view.getUint32(at)) >>> 0;
-  if (whole < bytes.length) {
-    let last = 0;
-    for (let at = whole; at < whole + 4; at += 1) last = (last << 8) | (bytes[at] ?? 0);
-    sum = (sum + (last >>> 0)) >>> 0;
-  }
-  return sum;
-}
-
-/** A fresh copy, even when the source is a Node Buffer, whose slice() would share its memory. */
-function copyOf(bytes: Uint8Array, start: number, end: number): Uint8Array {
-  return new Uint8Array(bytes.subarray(start, end));
-}
-
-function concat(parts: Uint8Array[]): Uint8Array {
-  const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let at = 0;
-  for (const part of parts) {
-    result.set(part, at);
-    at += part.length;
-  }
-  return result;
+  return { bytes: writeSfnt(tables, 0x00010000), glyphMap };
 }
