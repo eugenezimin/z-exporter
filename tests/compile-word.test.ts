@@ -113,6 +113,10 @@ describe("block styles", () => {
     expect(style("CodeBlock")?.paragraph?.spacing).toEqual({ before: 0, after: 0, line: 276, lineRule: "exact" });
   });
 
+  it("bases the header style on table text with the preset color and weight", () => {
+    expect(style("TableHeader")).toMatchObject({ basedOn: "TableText", run: { bold: true, color: "1F2328" } });
+  });
+
   it("sets table text at the table size", () => {
     expect(style("TableText")?.run).toMatchObject({ size: 20 });
     expect(style("TableText")?.paragraph?.spacing).toEqual({ before: 0, after: 0, line: 270, lineRule: "exact" });

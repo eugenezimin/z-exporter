@@ -53,7 +53,7 @@ describe("tables", () => {
     const { xml } = await bodyOf([table]);
     const [header] = xml.match(/<w:tr>.*?<\/w:tr>/s) ?? [];
     expect(header).toMatch(/w:fill="F6F8FA"/);
-    expect(header).toMatch(/<w:b\/>.*Name/s);
+    expect(header).toMatch(/<w:pStyle w:val="TableHeader"\/>.*Name/s);
     expect(xml).toMatch(/<w:jc w:val="right"\/>.*?>1</s);
   });
 

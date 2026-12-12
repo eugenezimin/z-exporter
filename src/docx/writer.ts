@@ -275,18 +275,14 @@ class Writer {
     const { table } = this.preset;
     const content = cell?.content ?? [];
     const box: InlineBox = { width: width - 2 * table.cellPadding[1], size: table.size, lineHeight: table.lineHeight };
-    const emphasized = headerFill !== undefined && table.headerBold;
     return new TableCell({
       width: { size: twips(width), type: WidthType.DXA },
       ...(headerFill ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: headerFill } } : {}),
       children: [
         new Paragraph({
-          style: STYLE_IDS.tableText,
+          style: headerFill ? STYLE_IDS.tableHeader : STYLE_IDS.tableText,
           ...(align ? { alignment: ALIGNMENT[align] } : {}),
-          children: this.inlines(
-            emphasized ? content.map((inline) => (inline.kind === "text" ? { ...inline, marks: { ...inline.marks, bold: true } } : inline)) : content,
-            box,
-          ),
+          children: this.inlines(content, box),
           ...this.pictureLayout(content, box),
         }),
       ],

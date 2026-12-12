@@ -23,6 +23,7 @@ export const STYLE_IDS = {
   listParagraph: "ListParagraph",
   codeBlock: "CodeBlock",
   tableText: "TableText",
+  tableHeader: "TableHeader",
 } as const;
 
 const PAGE_SIZES = {
@@ -119,6 +120,13 @@ export function compileStyles(preset: Preset): IStylesOptions {
         paragraph: {
           spacing: { before: 0, after: 0, ...exactLine(preset.table.size, preset.table.lineHeight) },
         },
+      },
+      {
+        id: STYLE_IDS.tableHeader,
+        name: "Table Header",
+        basedOn: STYLE_IDS.tableText,
+        next: STYLE_IDS.tableText,
+        run: { bold: preset.table.headerBold, color: resolveColor(preset, preset.table.headerColor) },
       },
     ],
     characterStyles: [

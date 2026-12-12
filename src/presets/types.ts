@@ -79,6 +79,7 @@ export interface Preset {
     border: ColorRef;
     borderWidth: number;
     headerBackground: ColorRef;
+    headerColor: ColorRef;
     headerBold: boolean;
     /** Vertical and horizontal padding inside each cell. */
     cellPadding: [number, number];

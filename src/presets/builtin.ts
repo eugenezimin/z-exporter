@@ -46,6 +46,7 @@ export const PLAIN: Preset = {
     border: "border",
     borderWidth: 0.75,
     headerBackground: "blockBackground",
+    headerColor: "text",
     headerBold: true,
     cellPadding: [4, 6],
     spaceAfter: 10,
