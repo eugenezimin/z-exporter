@@ -68,6 +68,9 @@ export function compileCss(preset: Preset): string {
       "print-color-adjust": "exact",
       orphans: 2,
       widows: 2,
+      // Word breaks a word that is wider than its line; the browser would let it overflow and then
+      // shrink the whole printout to fit.
+      "overflow-wrap": "anywhere",
     }),
     // Padding instead of margins: Word adds the space after one paragraph to the space before the
     // next, while CSS margins would collapse into the larger of the two.
@@ -107,7 +110,9 @@ export function compileCss(preset: Preset): string {
       "font-size": pt(codeBlock.size),
       color: color(preset, codeBlock.color),
       "line-height": pt(codeBlock.size * codeBlock.lineHeight),
-      "white-space": "pre",
+      // Word wraps long code lines inside the box and breaks words that don't fit.
+      "white-space": "pre-wrap",
+      "overflow-wrap": "anywhere",
       "text-align": "left",
     }),
     rule(".wx-doc .wx-rule > div", {
