@@ -1,0 +1,136 @@
+// Compiles a preset into CSS that lays a document out the way Word lays out the .docx compiled
+// from the same preset. Every rule here mirrors one in compile/word.ts.
+
+import { resolveColor } from "../presets/colors";
+import type { FontRole, HeadingStyle, Preset } from "../presets/types";
+import { textWidthPoints } from "./word";
+
+const PAGE_SIZES_PT = {
+  A4: { width: 595.3, height: 841.9 },
+  Letter: { width: 612, height: 792 },
+} as const;
+
+const GENERIC_FAMILY: Record<FontRole, string> = { body: "sans-serif", heading: "sans-serif", mono: "monospace" };
+
+/** Points with at most three decimals, which is finer than Word's twips. */
+export const pt = (points: number): string => `${Number(points.toFixed(3))}pt`;
+
+function color(preset: Preset, ref: string): string {
+  return `#${resolveColor(preset, ref).toLowerCase()}`;
+}
+
+function family(preset: Preset, role: FontRole): string {
+  return `"${preset.fonts[role].replace(/"/g, '\\"')}", ${GENERIC_FAMILY[role]}`;
+}
+
+function rule(selector: string, declarations: Record<string, string | number | undefined>): string {
+  const body = Object.entries(declarations)
+    .filter(([, value]) => value !== undefined)
+    .map(([property, value]) => `  ${property}: ${value};`)
+    .join("\n");
+  return `${selector} {\n${body}\n}`;
+}
+
+function heading(preset: Preset, level: number, style: HeadingStyle): string {
+  return rule(`.wx-doc h${level}`, {
+    margin: 0,
+    padding: `${pt(style.spaceBefore)} 0 ${pt(style.spaceAfter)}`,
+    "font-family": family(preset, style.font ?? "heading"),
+    "font-size": pt(style.size),
+    "font-weight": style.bold ? 700 : 400,
+    "font-style": style.italic ? "italic" : "normal",
+    color: color(preset, style.color ?? "text"),
+    "line-height": pt(style.size * (style.lineHeight ?? preset.body.lineHeight)),
+    "text-align": "left",
+    "break-after": "avoid",
+  });
+}
+
+export function compileCss(preset: Preset): string {
+  const { body, lists, inlineCode, link, codeBlock, table } = preset;
+  const page = PAGE_SIZES_PT[preset.page.size];
+  const [top, right, bottom, left] = preset.page.margins;
+  const linkDecoration = link.underline ? "underline" : "none";
+
+  return [
+    `@page {\n  size: ${pt(page.width)} ${pt(page.height)};\n  margin: ${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)};\n}`,
+    rule("*", { "box-sizing": "border-box" }),
+    rule("html, body", { margin: 0, padding: 0, background: "#ffffff" }),
+    // Word applies neither kerning nor ligatures unless asked, so the browser mustn't either.
+    rule(".wx-doc", {
+      width: pt(textWidthPoints(preset)),
+      "font-family": family(preset, "body"),
+      "font-size": pt(body.size),
+      color: color(preset, "text"),
+      "font-kerning": "none",
+      "font-variant-ligatures": "none",
+      "-webkit-print-color-adjust": "exact",
+      "print-color-adjust": "exact",
+      orphans: 2,
+      widows: 2,
+    }),
+    // Padding instead of margins: Word adds the space after one paragraph to the space before the
+    // next, while CSS margins would collapse into the larger of the two.
+    rule(".wx-doc p", {
+      margin: 0,
+      padding: `${pt(body.spaceBefore)} 0 ${pt(body.spaceAfter)}`,
+      "line-height": pt(body.size * body.lineHeight),
+      "text-align": body.align === "justify" ? "justify" : "left",
+    }),
+    rule(".wx-doc p.wx-li", { position: "relative", "padding-top": 0, "padding-bottom": pt(lists.itemSpacing) }),
+    rule(".wx-doc .wx-marker", { position: "absolute", top: 0, "text-align": "left", "white-space": "nowrap" }),
+    rule(".wx-doc p.wx-center", { "text-align": "center" }),
+    rule(".wx-doc img", { "vertical-align": "baseline" }),
+    ...Object.entries(preset.headings).map(([key, style]) => heading(preset, Number(key.slice(1)), style)),
+    rule(".wx-doc strong", { "font-weight": 700 }),
+    rule(".wx-doc em", { "font-style": "italic" }),
+    rule(".wx-doc s", { "text-decoration": "line-through" }),
+    rule(".wx-doc mark", { background: color(preset, preset.highlight.background), color: "inherit" }),
+    rule(".wx-doc code.wx-code", {
+      "font-family": family(preset, "mono"),
+      "font-size": pt(inlineCode.size),
+      color: color(preset, inlineCode.color),
+      background: color(preset, inlineCode.background),
+      "white-space": "pre-wrap",
+    }),
+    rule(".wx-doc a.wx-link, .wx-doc .wx-internal", {
+      color: color(preset, link.color),
+      "text-decoration": linkDecoration,
+    }),
+    rule(".wx-doc .wx-codeblock", {
+      border: `${pt(codeBlock.borderWidth)} solid ${color(preset, codeBlock.border)}`,
+      background: color(preset, codeBlock.background),
+      padding: `${pt(codeBlock.padding[0])} ${pt(codeBlock.padding[1])}`,
+    }),
+    rule(".wx-doc .wx-codeline", {
+      "font-family": family(preset, "mono"),
+      "font-size": pt(codeBlock.size),
+      color: color(preset, codeBlock.color),
+      "line-height": pt(codeBlock.size * codeBlock.lineHeight),
+      "white-space": "pre",
+      "text-align": "left",
+    }),
+    rule(".wx-doc .wx-rule > div", {
+      "box-sizing": "content-box",
+      height: pt(1),
+      "border-bottom": `${pt(preset.rule.width)} solid ${color(preset, preset.rule.color)}`,
+    }),
+    rule(".wx-doc .wx-rule", { padding: `${pt(preset.rule.spaceBefore)} 0 ${pt(preset.rule.spaceAfter)}` }),
+    rule(".wx-doc table.wx-table", { "border-collapse": "collapse", "table-layout": "fixed" }),
+    rule(".wx-doc .wx-table th, .wx-doc .wx-table td", {
+      border: `${pt(table.borderWidth)} solid ${color(preset, table.border)}`,
+      padding: `${pt(table.cellPadding[0])} ${pt(table.cellPadding[1])}`,
+      "font-size": pt(table.size),
+      "line-height": pt(table.size * table.lineHeight),
+      "font-weight": 400,
+      color: color(preset, "text"),
+      "text-align": "left",
+      "vertical-align": "top",
+    }),
+    rule(".wx-doc .wx-table th", {
+      background: color(preset, table.headerBackground),
+      color: color(preset, table.headerColor),
+      "font-weight": table.headerBold ? 700 : 400,
+    }),
+  ].join("\n\n");
+}
