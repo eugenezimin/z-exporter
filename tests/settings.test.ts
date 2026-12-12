@@ -9,7 +9,7 @@ describe("loadSettings", () => {
   it("fills in settings missing from the saved data", () => {
     expect(loadSettings({ presetId: "classic", imageSizing: "original" })).toEqual({
       format: "docx",
-      pdfEngine: "chromium",
+      pdfEngine: "builtin",
       presetId: "classic",
       imageSizing: "original",
       fonts: { body: "", heading: "", mono: "" },
@@ -20,5 +20,10 @@ describe("loadSettings", () => {
 
   it("keeps saved fonts and fills missing roles", () => {
     expect(loadSettings({ fonts: { body: "Georgia" } as never }).fonts).toEqual({ body: "Georgia", heading: "", mono: "" });
+  });
+
+  it("falls back to the default PDF engine when a saved value is no longer offered", () => {
+    expect(loadSettings({ pdfEngine: "chromium" as never }).pdfEngine).toBe("builtin");
+    expect(loadSettings({ pdfEngine: "chrome" }).pdfEngine).toBe("chrome");
   });
 });

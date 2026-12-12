@@ -1,8 +1,12 @@
 import type { ImageSizing } from "./layout/pictures";
 import type { ExportFormat } from "./export/destination";
-import type { PdfEngine } from "./export/export-note";
 import { emptyDestinations, type RememberedDestinations } from "./export/remembered";
 import type { FontRole } from "./presets/types";
+
+/** Who draws the PDF: Z-Exporter's own layout and writer, or Chrome (the Chromium inside Obsidian). */
+export type PdfEngine = "builtin" | "chrome";
+
+export const PDF_ENGINES: readonly PdfEngine[] = ["builtin", "chrome"];
 
 /** Choices the export dialog remembers between exports. */
 export interface ZExporterSettings {
@@ -20,7 +24,7 @@ export interface ZExporterSettings {
 
 export const DEFAULT_SETTINGS: ZExporterSettings = {
   format: "docx",
-  pdfEngine: "chromium",
+  pdfEngine: "builtin",
   presetId: "plain",
   imageSizing: "full",
   fonts: { body: "", heading: "", mono: "" },
@@ -33,6 +37,8 @@ export function loadSettings(saved: Partial<ZExporterSettings> | null): ZExporte
   return {
     ...DEFAULT_SETTINGS,
     ...saved,
+    // A value this version no longer offers falls back to the default.
+    pdfEngine: PDF_ENGINES.includes(saved?.pdfEngine as PdfEngine) ? saved!.pdfEngine! : DEFAULT_SETTINGS.pdfEngine,
     fonts: { ...DEFAULT_SETTINGS.fonts, ...saved?.fonts },
     destinations: {
       notes: { ...saved?.destinations?.notes },

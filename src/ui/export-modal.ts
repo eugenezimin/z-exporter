@@ -12,12 +12,12 @@ import {
   type Destination,
   type ExportFormat,
 } from "../export/destination";
-import { destinationExists, noteFolder, type PdfEngine } from "../export/export-note";
+import { destinationExists, noteFolder } from "../export/export-note";
 import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
 import type { FontRole } from "../presets/types";
-import type { ZExporterSettings } from "../settings";
+import type { PdfEngine, ZExporterSettings } from "../settings";
 import { FontSuggest } from "./font-suggest";
 import { FolderSuggest } from "./folder-suggest";
 import { nativeFolderPicker } from "./native-folder-picker";
@@ -123,11 +123,10 @@ export class ExportModal extends Modal {
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
       .setName("PDF engine")
-      .setDesc("Built-in is in beta.")
       .addDropdown((dropdown) =>
         dropdown
-          .addOption("chromium", "Chromium")
-          .addOption("builtin", "Built-in (beta)")
+          .addOption("builtin", "Built-in")
+          .addOption("chrome", "Chrome")
           .setValue(this.pdfEngine)
           .onChange((value) => (this.pdfEngine = value as PdfEngine)),
       );

@@ -17,11 +17,9 @@ import { writePdf } from "../pdf/writer";
 import { layoutDocument } from "../typeset/document";
 import { renderNote } from "../render/render";
 import { walkBlocks } from "../walk/walker";
+import type { PdfEngine } from "../settings";
 import type { Destination, ExportFormat } from "./destination";
 import { loadImages } from "./load-images";
-
-/** Who draws the PDF: the Chromium inside Obsidian, or Z-Exporter's own layout and writer. */
-export type PdfEngine = "chromium" | "builtin";
 
 export interface ExportOptions {
   format: ExportFormat;
