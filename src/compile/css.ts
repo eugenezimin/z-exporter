@@ -10,6 +10,10 @@ const PAGE_SIZES_PT = {
   Letter: { width: 612, height: 792 },
 } as const;
 
+export function pageSizePoints(preset: Preset): { width: number; height: number } {
+  return PAGE_SIZES_PT[preset.page.size];
+}
+
 const GENERIC_FAMILY: Record<FontRole, string> = { body: "sans-serif", heading: "sans-serif", mono: "monospace" };
 
 /** Points with at most three decimals, which is finer than Word's twips. */
