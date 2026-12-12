@@ -1,10 +1,11 @@
 // Remembers destinations the user picked on purpose, per note and per source folder, so the
 // export dialog offers them again. Choosing the note's own folder forgets them.
 
-import { displayFolder, docxFileName } from "./destination";
+import { baseFileName, displayFolder } from "./destination";
 
 export interface NoteDestination {
   folder: string;
+  /** File name without an extension, which follows the export format. */
   fileName: string;
 }
 
@@ -34,10 +35,10 @@ export function recallDestination(
   basename: string,
 ): NoteDestination & { source: DestinationSource } {
   const note = memory.notes[notePath];
-  if (note) return { ...note, source: "note" };
+  if (note) return { folder: note.folder, fileName: baseFileName(note.fileName), source: "note" };
   const folder = memory.folders[sourceFolder];
-  if (folder !== undefined) return { folder, fileName: docxFileName(basename), source: "folder" };
-  return { folder: displayFolder(sourceFolder), fileName: docxFileName(basename), source: "default" };
+  if (folder !== undefined) return { folder, fileName: baseFileName(basename), source: "folder" };
+  return { folder: displayFolder(sourceFolder), fileName: baseFileName(basename), source: "default" };
 }
 
 export function rememberDestination(
@@ -48,9 +49,9 @@ export function rememberDestination(
   chosen: NoteDestination,
 ): RememberedDestinations {
   const folder = normalizeFolder(chosen.folder);
-  const fileName = docxFileName(chosen.fileName);
+  const fileName = baseFileName(chosen.fileName);
   const defaultFolder = folder === normalizeFolder(displayFolder(sourceFolder));
-  const defaultName = fileName === docxFileName(basename);
+  const defaultName = fileName === baseFileName(basename);
 
   const notes = { ...memory.notes };
   const folders = { ...memory.folders };

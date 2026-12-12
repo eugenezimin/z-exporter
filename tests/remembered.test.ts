@@ -18,7 +18,7 @@ describe("recallDestination", () => {
   it("offers the note's own folder and name when nothing was chosen", () => {
     expect(recallDestination(emptyDestinations(), note, source, basename)).toEqual({
       folder: "Projects",
-      fileName: "Report v.2.docx",
+      fileName: "Report v.2",
       source: "default",
     });
     expect(recallDestination(emptyDestinations(), "Top.md", "", "Top")).toMatchObject({ folder: "/" });
@@ -28,7 +28,7 @@ describe("recallDestination", () => {
     const memory = remember("~/Documents/Exports", "Policy.docx");
     expect(recallDestination(memory, note, source, basename)).toEqual({
       folder: "~/Documents/Exports",
-      fileName: "Policy.docx",
+      fileName: "Policy",
       source: "note",
     });
   });
@@ -37,7 +37,7 @@ describe("recallDestination", () => {
     const memory = remember("Exports");
     expect(recallDestination(memory, "Projects/Other.md", source, "Other")).toEqual({
       folder: "Exports",
-      fileName: "Other.docx",
+      fileName: "Other",
       source: "folder",
     });
     expect(recallDestination(memory, "Elsewhere/Note.md", "Elsewhere", "Note").source).toBe("default");
@@ -51,7 +51,7 @@ describe("rememberDestination", () => {
 
   it("remembers a custom name for the note alone", () => {
     expect(remember("Projects", "Final.docx")).toEqual({
-      notes: { [note]: { folder: "Projects", fileName: "Final.docx" } },
+      notes: { [note]: { folder: "Projects", fileName: "Final" } },
       folders: {},
     });
   });
@@ -61,8 +61,13 @@ describe("rememberDestination", () => {
     expect(remember("Projects", "Report v.2.docx", memory)).toEqual(emptyDestinations());
   });
 
+  it("recalls names saved with an extension by older versions without it", () => {
+    const memory = { notes: { [note]: { folder: "Exports", fileName: "Old.docx" } }, folders: {} };
+    expect(recallDestination(memory, note, source, basename).fileName).toBe("Old");
+  });
+
   it("normalizes the folder and file name it stores", () => {
-    expect(remember(" Exports/ ", "Final").notes[note]).toEqual({ folder: "Exports", fileName: "Final.docx" });
+    expect(remember(" Exports/ ", "Final.pdf").notes[note]).toEqual({ folder: "Exports", fileName: "Final" });
   });
 });
 

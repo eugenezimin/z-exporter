@@ -1,16 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { displayFolder, docxFileName, resolveDestination } from "../src/export/destination";
+import { baseFileName, displayFolder, outputFileName, resolveDestination } from "../src/export/destination";
 
 const base = "/Users/me/Vault";
 const home = "/Users/me";
-const resolve = (folder: string, name = "Note") => resolveDestination(folder, name, base, home);
+const resolve = (folder: string, name = "Note") => resolveDestination(folder, name, "docx", base, home);
 
-describe("docxFileName", () => {
-  it("adds the extension once and replaces forbidden characters", () => {
-    expect(docxFileName("Отчёт v.2")).toBe("Отчёт v.2.docx");
-    expect(docxFileName("report.DOCX")).toBe("report.DOCX");
-    expect(docxFileName("a/b:c")).toBe("a-b-c.docx");
-    expect(docxFileName("  ")).toBe("Untitled.docx");
+describe("file names", () => {
+  it("strip export extensions and replace forbidden characters", () => {
+    expect(baseFileName("Отчёт v.2")).toBe("Отчёт v.2");
+    expect(baseFileName("report.DOCX")).toBe("report");
+    expect(baseFileName("report.pdf")).toBe("report");
+    expect(baseFileName("a/b:c")).toBe("a-b-c");
+    expect(baseFileName("  ")).toBe("Untitled");
+  });
+
+  it("take the extension of the chosen format", () => {
+    expect(outputFileName("Отчёт v.2", "docx")).toBe("Отчёт v.2.docx");
+    expect(outputFileName("report.docx", "pdf")).toBe("report.pdf");
   });
 });
 
@@ -23,6 +29,10 @@ describe("resolveDestination", () => {
   it("treats / and an empty folder as the vault root", () => {
     expect(resolve("/")).toEqual({ kind: "vault", folder: "", path: "Note.docx" });
     expect(resolve("")).toMatchObject({ kind: "vault", path: "Note.docx" });
+  });
+
+  it("names the file for the format", () => {
+    expect(resolveDestination("Projects", "Note.docx", "pdf", base, home).path).toBe("Projects/Note.pdf");
   });
 
   it("writes absolute folders and ~ to disk", () => {

@@ -82,7 +82,7 @@ export default class WordExportPlugin extends Plugin {
   /** Exports with the choices used last time, to the destination remembered for this note or folder. */
   private async quickExport(file: TFile): Promise<void> {
     const { folder, fileName } = this.recall(file);
-    const destination = resolveDestination(folder, fileName, vaultBasePath(this.app), homedir());
+    const destination = resolveDestination(folder, fileName, "docx", vaultBasePath(this.app), homedir());
     await this.export(file, { ...this.exportSettings, folder, fileName, destination });
   }
 

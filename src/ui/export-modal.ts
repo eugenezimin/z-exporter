@@ -4,7 +4,7 @@
 import { FileSystemAdapter, Modal, Setting, type App, type TFile } from "obsidian";
 import { homedir } from "node:os";
 import type { ImageSizing } from "../layout/pictures";
-import { displayFolder, docxFileName, resolveDestination, type Destination } from "../export/destination";
+import { displayFolder, outputFileName, resolveDestination, type Destination } from "../export/destination";
 import { destinationExists, noteFolder } from "../export/export-note";
 import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
@@ -71,7 +71,7 @@ export class ExportModal extends Modal {
     this.fonts = { ...settings.fonts };
     this.justify = settings.justify;
     this.folder = initial.folder;
-    this.fileName = initial.fileName;
+    this.fileName = outputFileName(initial.fileName, "docx");
   }
 
   override onOpen(): void {
@@ -138,7 +138,7 @@ export class ExportModal extends Modal {
           .setTooltip("Save next to the note")
           .onClick(() => {
             this.folder = displayFolder(noteFolder(this.file));
-            this.fileName = docxFileName(this.file.basename);
+            this.fileName = outputFileName(this.file.basename, "docx");
             if (folderInput) folderInput.value = this.folder;
             if (fileNameInput) fileNameInput.value = this.fileName;
             destinationHeading.setDesc("");
@@ -222,7 +222,7 @@ export class ExportModal extends Modal {
   }
 
   private destination(): Destination {
-    return resolveDestination(this.folder, this.fileName, vaultBasePath(this.app), homedir());
+    return resolveDestination(this.folder, this.fileName, "docx", vaultBasePath(this.app), homedir());
   }
 
   private async refreshWarning(): Promise<void> {

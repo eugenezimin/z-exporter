@@ -10,10 +10,19 @@ export function displayFolder(vaultFolder: string): string {
   return vaultFolder === "" || vaultFolder === "/" ? "/" : vaultFolder;
 }
 
-/** Ensures a .docx extension and removes characters no file system accepts. */
-export function docxFileName(name: string): string {
-  const cleaned = name.trim().replace(/[\\/:*?"<>|]/g, "-") || "Untitled";
-  return /\.docx$/i.test(cleaned) ? cleaned : `${cleaned}.docx`;
+export type ExportFormat = "docx" | "pdf";
+
+const EXPORT_EXTENSION = /\.(docx|pdf)$/i;
+
+/** The file name without an export extension and without characters no file system accepts. */
+export function baseFileName(name: string): string {
+  const cleaned = name.trim().replace(/[\\/:*?"<>|]/g, "-").replace(EXPORT_EXTENSION, "").trim();
+  return cleaned || "Untitled";
+}
+
+/** The file name with the extension of the chosen format. */
+export function outputFileName(name: string, format: ExportFormat): string {
+  return `${baseFileName(name)}.${format}`;
 }
 
 function isAbsolute(folder: string): boolean {
@@ -24,8 +33,14 @@ function trimSlashes(path: string): string {
   return path.replace(/\\/g, "/").replace(/\/+$/, "").replace(/^\.?\/+/, "");
 }
 
-export function resolveDestination(folder: string, fileName: string, vaultBasePath: string, homeDir: string): Destination {
-  const name = docxFileName(fileName);
+export function resolveDestination(
+  folder: string,
+  fileName: string,
+  format: ExportFormat,
+  vaultBasePath: string,
+  homeDir: string,
+): Destination {
+  const name = outputFileName(fileName, format);
   const input = folder.trim();
 
   if (isAbsolute(input)) {
