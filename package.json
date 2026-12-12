@@ -10,8 +10,8 @@
     "build": "tsc --noEmit && node esbuild.config.mjs production",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev:vault": "OBSIDIAN_PLUGIN_DIR=dev-vault/.obsidian/plugins/word-export node esbuild.config.mjs",
-    "build:vault": "tsc --noEmit && OBSIDIAN_PLUGIN_DIR=dev-vault/.obsidian/plugins/word-export node esbuild.config.mjs production"
+    "dev:vault": "OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/word-export node esbuild.config.mjs",
+    "build:vault": "tsc --noEmit && OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/word-export node esbuild.config.mjs production"
   },
   "license": "MIT",
   "dependencies": {

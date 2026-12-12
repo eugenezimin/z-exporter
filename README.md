@@ -6,6 +6,6 @@ Word Export turns an Obsidian note into a Microsoft Word document that looks lik
 
 After `npm install`, the command `npm test` runs the unit tests and `npm run build` type-checks the code and writes `main.js`.
 
-The repository includes a small vault in `dev-vault` for trying the plugin without touching a real vault. Running `npm run dev:vault` rebuilds the plugin into that vault on every change, and `npm run build:vault` does a single production build there. Open `dev-vault` as a vault in Obsidian, allow community plugins when Obsidian asks, and run "Word Export: Export current note to Word" from the command palette, which saves the `.docx` next to the note.
+The test vault lives in `vault-test/test-plugin`, so the plugin can be tried without touching a real vault. Running `npm run dev:vault` rebuilds the plugin into that vault on every change, and `npm run build:vault` does a single production build there. Open the folder as a vault in Obsidian, turn on community plugins in Settings, enable Word Export, and run "Word Export: Export current note to Word" from the command palette, which saves the `.docx` next to the note.
 
 To install the plugin in another vault, point `OBSIDIAN_PLUGIN_DIR` at that vault's `.obsidian/plugins/word-export` folder when running `node esbuild.config.mjs`.
