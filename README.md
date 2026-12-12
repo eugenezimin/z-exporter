@@ -12,6 +12,8 @@ The plugin renders a note with Obsidian's own renderer, so wikilinks, embeds and
 
 Seven presets ship with the plugin, namely Plain, Classic, Report, Academic, Modern, Technical and Compact, and every one of them uses fonts that come with both macOS and Windows.
 
+![The same note exported with the Report, Academic, Modern and Compact presets](./images/presets-more.png)
+
 ## Using it
 
 Run "Z-Exporter: Export current note to Word or PDF…" from the command palette, or choose "Export…" from a note's file menu. The dialog asks for the format, the preset, the text, heading and monospace fonts, the text alignment, the picture sizing and the destination. Each font field suggests the fonts installed on your computer and falls back to the preset's font when left empty, and the destination defaults to the note's folder but accepts any vault folder or an absolute path outside the vault. The dialog remembers your choices, including a destination picked for a note or for the notes in its folder, and "Export current note with last settings" repeats the last export without asking.
@@ -22,7 +24,7 @@ The plugin runs on desktop only.
 
 ## Network and file access
 
-Z-Exporter works offline and sends nothing anywhere. It makes a network request only when a note embeds a picture by web address, as in `![](https://example.com/chart.png)`, and then it downloads that picture once so it can be placed in the exported file.
+Z-Exporter works offline and sends nothing anywhere. It makes a network request only when a note embeds a picture by web address, as in `![](https://example.com/chart.png)`, and then it downloads that picture during the export so it can be placed in the exported file.
 
 Outside your vault, the plugin reads the system font folders, so the font fields can suggest the fonts installed on your computer, and it writes an export to a folder outside the vault only when you choose one as the destination.
 
@@ -32,7 +34,7 @@ Copy `main.js`, `manifest.json` and `styles.css` from a release into `.obsidian/
 
 ## Building
 
-After `npm install`, `npm test` runs the tests and `npm run build` type-checks the code and writes `main.js`. Setting `OBSIDIAN_PLUGIN_DIR` to a vault's `.obsidian/plugins/z-exporter` folder makes every build copy the plugin there, and `npm run dev` rebuilds on each change.
+After `npm install`, `npm test` runs the tests, `npm run lint` checks the source against Obsidian's rules for community plugins, and `npm run build` type-checks the code and writes `main.js`. Setting `OBSIDIAN_PLUGIN_DIR` to a vault's `.obsidian/plugins/z-exporter` folder makes every build copy the plugin there, and `npm run dev` rebuilds on each change.
 
 ## License
 
