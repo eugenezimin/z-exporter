@@ -1,11 +1,13 @@
 import type { ImageSizing } from "./layout/pictures";
 import type { ExportFormat } from "./export/destination";
+import type { PdfEngine } from "./export/export-note";
 import { emptyDestinations, type RememberedDestinations } from "./export/remembered";
 import type { FontRole } from "./presets/types";
 
 /** Choices the export dialog remembers between exports. */
 export interface ZExporterSettings {
   format: ExportFormat;
+  pdfEngine: PdfEngine;
   presetId: string;
   imageSizing: ImageSizing;
   /** Fonts chosen over the preset's; an empty string keeps the preset font. */
@@ -18,6 +20,7 @@ export interface ZExporterSettings {
 
 export const DEFAULT_SETTINGS: ZExporterSettings = {
   format: "docx",
+  pdfEngine: "chromium",
   presetId: "plain",
   imageSizing: "full",
   fonts: { body: "", heading: "", mono: "" },

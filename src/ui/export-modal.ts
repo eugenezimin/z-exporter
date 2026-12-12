@@ -12,7 +12,7 @@ import {
   type Destination,
   type ExportFormat,
 } from "../export/destination";
-import { destinationExists, noteFolder } from "../export/export-note";
+import { destinationExists, noteFolder, type PdfEngine } from "../export/export-note";
 import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
@@ -24,6 +24,7 @@ import { nativeFolderPicker } from "./native-folder-picker";
 
 export interface ExportChoice {
   format: ExportFormat;
+  pdfEngine: PdfEngine;
   presetId: string;
   imageSizing: ImageSizing;
   fonts: Record<FontRole, string>;
@@ -67,6 +68,7 @@ export function vaultBasePath(app: App): string {
 
 export class ExportModal extends Modal {
   private format: ExportFormat;
+  private pdfEngine: PdfEngine;
   private presetId: string;
   private imageSizing: ImageSizing;
   private fonts: Record<FontRole, string>;
@@ -86,6 +88,7 @@ export class ExportModal extends Modal {
   ) {
     super(app);
     this.format = settings.format;
+    this.pdfEngine = settings.pdfEngine;
     this.presetId = settings.presetId;
     this.imageSizing = settings.imageSizing;
     this.fonts = { ...settings.fonts };
@@ -110,9 +113,25 @@ export class ExportModal extends Modal {
           this.format = value as ExportFormat;
           this.fileName = outputFileName(this.fileName, this.format);
           if (fileNameInput) fileNameInput.value = this.fileName;
+          engineSetting.settingEl.toggle(this.format === "pdf");
           void this.refreshWarning();
         });
       });
+
+    // Only PDFs have a choice of engine.
+    const engineSetting = new Setting(contentEl)
+      .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
+      .setName("PDF engine")
+      .setDesc("The built-in engine lays the PDF out itself.")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("chromium", "Chromium")
+          .addOption("builtin", "Built-in (beta)")
+          .setValue(this.pdfEngine)
+          .onChange((value) => (this.pdfEngine = value as PdfEngine)),
+      );
+    engineSetting.settingEl.toggle(this.format === "pdf");
 
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
@@ -274,6 +293,7 @@ export class ExportModal extends Modal {
     this.close();
     this.onSubmit({
       format: this.format,
+      pdfEngine: this.pdfEngine,
       presetId: this.presetId,
       imageSizing: this.imageSizing,
       fonts: { ...this.fonts },

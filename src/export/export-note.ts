@@ -12,13 +12,20 @@ import { loadRegularFaces } from "../fonts/load";
 import { fontMeasurer } from "../fonts/metrics";
 import { canvasMeasurer } from "../render/measure";
 import { printHtmlToPdf } from "../pdf/print";
+import { systemFontSource } from "../pdf/system-font-source";
+import { writePdf } from "../pdf/writer";
+import { layoutDocument } from "../typeset/document";
 import { renderNote } from "../render/render";
 import { walkBlocks } from "../walk/walker";
 import type { Destination, ExportFormat } from "./destination";
 import { loadImages } from "./load-images";
 
+/** Who draws the PDF: the Chromium inside Obsidian, or Z-Exporter's own layout and writer. */
+export type PdfEngine = "chromium" | "builtin";
+
 export interface ExportOptions {
   format: ExportFormat;
+  pdfEngine: PdfEngine;
   /** Called as each stage starts, so the user can see where a long export is. */
   onStage?: (stage: string) => void;
   preset: Preset;
@@ -31,10 +38,13 @@ export interface ExportResult {
   path: string;
   /** Sources of pictures that could not be loaded and were left out. */
   missingImages: string[];
+  /** Fonts that had to be replaced, described for the user. */
+  substitutions: string[];
 }
 
 export async function exportNote(app: App, file: TFile, options: ExportOptions): Promise<ExportResult> {
-  const { format, preset, imageSizing, destination } = options;
+  const { format, pdfEngine, preset, imageSizing, destination } = options;
+  const builtin = format === "pdf" && pdfEngine === "builtin";
   const startedAt = performance.now();
   const stage = (name: string) => {
     console.debug(`Z-Exporter: ${name} (${Math.round(performance.now() - startedAt)} ms)`);
@@ -53,14 +63,27 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   }
 
   stage("loading pictures");
-  const missingImages = await loadImages(app, blocks, textWidthPoints(preset));
+  // The built-in PDF writer embeds PNG and JPEG; Word also takes GIF and BMP as they are.
+  const keep = new Set<"png" | "jpg" | "gif" | "bmp">(builtin ? ["png", "jpg"] : ["png", "jpg", "gif", "bmp"]);
+  const missingImages = await loadImages(app, blocks, textWidthPoints(preset), keep);
+  const substitutions: string[] = [];
   const model = { title: file.basename, blocks };
   // List markers are measured with the installed font files, as Word measures them; a family that
   // isn't installed falls back to the browser's measurement.
   const fonts = await loadRegularFaces([preset.fonts.body]);
   const writeOptions = { measureText: fontMeasurer(fonts, canvasMeasurer()), imageSizing };
   let data: Uint8Array;
-  if (format === "pdf") {
+  if (builtin) {
+    stage("loading fonts");
+    const source = await systemFontSource([preset.fonts.body, preset.fonts.heading, preset.fonts.mono]);
+    for (const { family, substitute, reason } of source.substitutions) {
+      substitutions.push(`${substitute} replaced ${family} (${reason === "missing" ? "not installed" : "its license forbids embedding"})`);
+    }
+    stage("laying out the PDF");
+    const laid = layoutDocument(model, preset, source.fonts, { imageSizing });
+    stage("writing the PDF");
+    data = writePdf(laid, { title: file.basename });
+  } else if (format === "pdf") {
     stage("laying out the PDF");
     const html = writeHtml(model, preset, writeOptions);
     stage("printing the PDF");
@@ -72,7 +95,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   stage("saving");
   await save(app, destination, data);
   stage("done");
-  return { path: destination.path, missingImages };
+  return { path: destination.path, missingImages, substitutions };
 }
 
 /** The note's own folder, where exports go unless the user picks another. */

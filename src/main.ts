@@ -95,15 +95,17 @@ export default class ZExporterPlugin extends Plugin {
     const title = `Exporting ${file.basename} to ${FORMAT_LABELS[choice.format]} with ${preset.name}`;
     const notice = new Notice(`${title}…`, 0);
     try {
-      const { path, missingImages } = await exportNote(this.app, file, {
+      const { path, missingImages, substitutions } = await exportNote(this.app, file, {
         format: choice.format,
+        pdfEngine: choice.pdfEngine,
         onStage: (stage) => notice.setMessage(`${title}: ${stage}…`),
         preset,
         imageSizing: choice.imageSizing,
         destination,
       });
       const skipped = missingImages.length > 0 ? ` (${missingImages.length} picture(s) could not be loaded)` : "";
-      notice.setMessage(`Saved ${path}${skipped}`);
+      const replaced = substitutions.length > 0 ? `. ${substitutions.join("; ")}.` : "";
+      notice.setMessage(`Saved ${path}${skipped}${replaced}`);
       await this.updateDestinations((memory) =>
         rememberDestination(memory, file.path, noteFolder(file), file.basename, { folder, fileName }),
       );

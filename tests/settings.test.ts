@@ -9,6 +9,7 @@ describe("loadSettings", () => {
   it("fills in settings missing from the saved data", () => {
     expect(loadSettings({ presetId: "classic", imageSizing: "original" })).toEqual({
       format: "docx",
+      pdfEngine: "chromium",
       presetId: "classic",
       imageSizing: "original",
       fonts: { body: "", heading: "", mono: "" },
