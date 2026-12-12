@@ -1,0 +1,98 @@
+import JSZip from "jszip";
+import { beforeAll, describe, expect, it } from "vitest";
+import { writeDocx } from "../src/docx/writer";
+import type { DocumentModel } from "../src/model/types";
+import { PLAIN } from "../src/presets/builtin";
+
+const text = (value: string, marks = {}) => ({ kind: "text" as const, text: value, marks });
+
+const model: DocumentModel = {
+  title: "Sample",
+  blocks: [
+    { kind: "heading", level: 1, content: [text("Title")] },
+    {
+      kind: "paragraph",
+      content: [
+        text("Plain "),
+        text("bold", { bold: true }),
+        text(" "),
+        text("code", { code: true }),
+        text(" "),
+        text("marked", { highlight: true }),
+        { kind: "break" },
+        text("site", { href: "https://example.com" }),
+        text(" "),
+        text("Note", { internalLink: true }),
+      ],
+    },
+    {
+      kind: "list",
+      ordered: true,
+      start: 4,
+      items: [
+        {
+          blocks: [
+            { kind: "paragraph", content: [text("four")] },
+            { kind: "paragraph", content: [text("continued")] },
+            { kind: "list", ordered: false, start: 1, items: [{ blocks: [{ kind: "paragraph", content: [text("bullet")] }] }] },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+let files: Record<string, string>;
+
+beforeAll(async () => {
+  const zip = await JSZip.loadAsync(await writeDocx(model, PLAIN));
+  files = {};
+  for (const name of ["word/document.xml", "word/styles.xml", "word/numbering.xml", "word/_rels/document.xml.rels"]) {
+    files[name] = (await zip.file(name)?.async("string")) ?? "";
+  }
+});
+
+const body = () => files["word/document.xml"]!;
+const paragraphs = () => body().match(/<w:p>.*?<\/w:p>|<w:p [^>]*>.*?<\/w:p>/gs) ?? [];
+
+describe("writeDocx", () => {
+  it("uses the built-in heading style", () => {
+    expect(paragraphs()[0]).toContain('<w:pStyle w:val="Heading1"/>');
+  });
+
+  it("formats runs through styles and direct formatting", () => {
+    const paragraph = paragraphs()[1]!;
+    expect(paragraph).toMatch(/<w:b\/>.*bold/s);
+    expect(paragraph).toMatch(/<w:rStyle w:val="InlineCode"\/>.*code/s);
+    expect(paragraph).toMatch(/<w:shd [^>]*w:fill="FFF3A3"[^>]*\/>.*marked/s);
+    expect(paragraph).toContain("<w:br/>");
+    expect(paragraph).toMatch(/<w:rStyle w:val="InternalLink"\/>.*Note/s);
+  });
+
+  it("preserves the spaces between runs", () => {
+    expect(paragraphs()[1]).toContain('<w:t xml:space="preserve">Plain </w:t>');
+  });
+
+  it("writes external links as hyperlinks with relationships", () => {
+    expect(paragraphs()[1]).toMatch(/<w:hyperlink [^>]*r:id="[^"]+".*site/s);
+    expect(files["word/_rels/document.xml.rels"]).toContain('Target="https://example.com"');
+  });
+
+  it("numbers list items and indents continuation paragraphs", () => {
+    const [, , head, continued, nested] = paragraphs();
+    expect(head).toMatch(/<w:ilvl w:val="0"\/>/);
+    expect(continued).not.toContain("<w:numPr>");
+    expect(continued).toContain('w:left="280"');
+    expect(nested).toMatch(/<w:ilvl w:val="1"\/>/);
+  });
+
+  it("keeps the ordered list's start number", () => {
+    expect(files["word/numbering.xml"]).toContain('<w:start w:val="4"/>');
+  });
+
+  it("stores the preset's body defaults with exact line spacing", () => {
+    const styles = files["word/styles.xml"]!;
+    expect(styles).toMatch(/<w:docDefaults>.*w:line="330".*w:lineRule="exact"/s);
+    expect(styles).toContain('w:ascii="Arial"');
+  });
+});
