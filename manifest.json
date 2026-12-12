@@ -1,0 +1,9 @@
+{
+  "id": "word-export",
+  "name": "Word Export",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.7",
+  "description": "Export notes to Word documents that look exactly like the chosen preset.",
+  "author": "Eugene Zimin",
+  "isDesktopOnly": true
+}
