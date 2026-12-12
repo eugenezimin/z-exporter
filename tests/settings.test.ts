@@ -8,6 +8,7 @@ describe("loadSettings", () => {
 
   it("fills in settings that older versions didn't save", () => {
     expect(loadSettings({ presetId: "classic", imageSizing: "original" })).toEqual({
+      format: "docx",
       presetId: "classic",
       imageSizing: "original",
       fonts: { body: "", heading: "", mono: "" },

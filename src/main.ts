@@ -6,7 +6,7 @@ import { forgetRemembered, recallDestination, rememberDestination, renameRemembe
 import { findPreset } from "./presets/builtin";
 import { customizePreset } from "./presets/customize";
 import { DEFAULT_SETTINGS, loadSettings, type WordExportSettings } from "./settings";
-import { ExportModal, vaultBasePath, type ExportChoice } from "./ui/export-modal";
+import { ExportModal, FORMAT_LABELS, vaultBasePath, type ExportChoice } from "./ui/export-modal";
 
 export default class WordExportPlugin extends Plugin {
   private exportSettings: WordExportSettings = { ...DEFAULT_SETTINGS };
@@ -16,7 +16,7 @@ export default class WordExportPlugin extends Plugin {
 
     this.addCommand({
       id: "export-current-note",
-      name: "Export current note to Word…",
+      name: "Export current note to Word or PDF…",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!isMarkdown(file)) return false;
@@ -27,7 +27,7 @@ export default class WordExportPlugin extends Plugin {
 
     this.addCommand({
       id: "export-current-note-last-settings",
-      name: "Export current note to Word with last settings",
+      name: "Export current note with last settings",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!isMarkdown(file)) return false;
@@ -53,7 +53,7 @@ export default class WordExportPlugin extends Plugin {
         if (!isMarkdown(file)) return;
         menu.addItem((item) =>
           item
-            .setTitle("Export to Word…")
+            .setTitle("Export to Word or PDF…")
             .setIcon("file-output")
             .onClick(() => this.openDialog(file)),
         );
@@ -82,7 +82,7 @@ export default class WordExportPlugin extends Plugin {
   /** Exports with the choices used last time, to the destination remembered for this note or folder. */
   private async quickExport(file: TFile): Promise<void> {
     const { folder, fileName } = this.recall(file);
-    const destination = resolveDestination(folder, fileName, "docx", vaultBasePath(this.app), homedir());
+    const destination = resolveDestination(folder, fileName, this.exportSettings.format, vaultBasePath(this.app), homedir());
     await this.export(file, { ...this.exportSettings, folder, fileName, destination });
   }
 
@@ -92,9 +92,10 @@ export default class WordExportPlugin extends Plugin {
     await this.saveData(this.exportSettings);
 
     const preset = customizePreset(findPreset(choice.presetId), { fonts: choice.fonts, justify: choice.justify });
-    const notice = new Notice(`Exporting ${file.basename} to Word with ${preset.name}…`, 0);
+    const notice = new Notice(`Exporting ${file.basename} to ${FORMAT_LABELS[choice.format]} with ${preset.name}…`, 0);
     try {
       const { path, missingImages } = await exportNote(this.app, file, {
+        format: choice.format,
         preset,
         imageSizing: choice.imageSizing,
         destination,
@@ -105,8 +106,8 @@ export default class WordExportPlugin extends Plugin {
         rememberDestination(memory, file.path, noteFolder(file), file.basename, { folder, fileName }),
       );
     } catch (error) {
-      console.error("Word export failed", error);
-      notice.setMessage(`Word export failed: ${error instanceof Error ? error.message : String(error)}`);
+      console.error("Export failed", error);
+      notice.setMessage(`Export failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       window.setTimeout(() => notice.hide(), 5000);
     }

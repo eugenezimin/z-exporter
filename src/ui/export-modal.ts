@@ -4,7 +4,14 @@
 import { FileSystemAdapter, Modal, Setting, type App, type TFile } from "obsidian";
 import { homedir } from "node:os";
 import type { ImageSizing } from "../layout/pictures";
-import { displayFolder, outputFileName, resolveDestination, type Destination } from "../export/destination";
+import {
+  baseFileName,
+  displayFolder,
+  outputFileName,
+  resolveDestination,
+  type Destination,
+  type ExportFormat,
+} from "../export/destination";
 import { destinationExists, noteFolder } from "../export/export-note";
 import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
@@ -16,6 +23,7 @@ import { FolderSuggest } from "./folder-suggest";
 import { nativeFolderPicker } from "./native-folder-picker";
 
 export interface ExportChoice {
+  format: ExportFormat;
   presetId: string;
   imageSizing: ImageSizing;
   fonts: Record<FontRole, string>;
@@ -38,6 +46,11 @@ const FONT_FIELDS: { role: FontRole; name: string; monospace: boolean }[] = [
   { role: "mono", name: "Monospace font", monospace: true },
 ];
 
+export const FORMAT_LABELS: Record<ExportFormat, string> = {
+  docx: "Word",
+  pdf: "PDF",
+};
+
 const SIZING_LABELS: Record<ImageSizing, string> = {
   full: "Full width",
   original: "Original size",
@@ -48,6 +61,7 @@ export function vaultBasePath(app: App): string {
 }
 
 export class ExportModal extends Modal {
+  private format: ExportFormat;
   private presetId: string;
   private imageSizing: ImageSizing;
   private fonts: Record<FontRole, string>;
@@ -66,22 +80,37 @@ export class ExportModal extends Modal {
     private readonly onSubmit: (choice: ExportChoice) => void,
   ) {
     super(app);
+    this.format = settings.format;
     this.presetId = settings.presetId;
     this.imageSizing = settings.imageSizing;
     this.fonts = { ...settings.fonts };
     this.justify = settings.justify;
     this.folder = initial.folder;
-    this.fileName = outputFileName(initial.fileName, "docx");
+    this.fileName = outputFileName(initial.fileName, this.format);
   }
 
   override onOpen(): void {
-    this.setTitle(`Export “${this.file.basename}” to Word`);
+    this.setTitle(`Export “${this.file.basename}”`);
     this.modalEl.addClass("word-export-modal");
     const { contentEl } = this;
+    let fileNameInput: HTMLInputElement | undefined;
+
+    new Setting(contentEl)
+      .setName("Format")
+      .setDesc("Both formats come out the same, laid out from the same preset.")
+      .addDropdown((dropdown) => {
+        dropdown.addOption("docx", "Word (.docx)").addOption("pdf", "PDF");
+        dropdown.setValue(this.format).onChange((value) => {
+          this.format = value as ExportFormat;
+          this.fileName = outputFileName(this.fileName, this.format);
+          if (fileNameInput) fileNameInput.value = this.fileName;
+          void this.refreshWarning();
+        });
+      });
 
     new Setting(contentEl)
       .setName("Preset")
-      .setDesc("The look of the Word document.")
+      .setDesc("The look of the document.")
       .addDropdown((dropdown) => {
         for (const preset of BUILTIN_PRESETS) dropdown.addOption(preset.id, preset.name);
         dropdown.setValue(this.presetId).onChange((value) => {
@@ -130,7 +159,6 @@ export class ExportModal extends Modal {
       .setDesc(SOURCE_HINTS[this.initial.source](displayFolder(noteFolder(this.file))))
       .setHeading();
     let folderInput: HTMLInputElement | undefined;
-    let fileNameInput: HTMLInputElement | undefined;
     if (this.initial.source !== "default") {
       destinationHeading.addExtraButton((button) =>
         button
@@ -138,7 +166,7 @@ export class ExportModal extends Modal {
           .setTooltip("Save next to the note")
           .onClick(() => {
             this.folder = displayFolder(noteFolder(this.file));
-            this.fileName = outputFileName(this.file.basename, "docx");
+            this.fileName = outputFileName(this.file.basename, this.format);
             if (folderInput) folderInput.value = this.folder;
             if (fileNameInput) fileNameInput.value = this.fileName;
             destinationHeading.setDesc("");
@@ -222,7 +250,7 @@ export class ExportModal extends Modal {
   }
 
   private destination(): Destination {
-    return resolveDestination(this.folder, this.fileName, "docx", vaultBasePath(this.app), homedir());
+    return resolveDestination(this.folder, this.fileName, this.format, vaultBasePath(this.app), homedir());
   }
 
   private async refreshWarning(): Promise<void> {
@@ -233,12 +261,13 @@ export class ExportModal extends Modal {
   private submit(): void {
     this.close();
     this.onSubmit({
+      format: this.format,
       presetId: this.presetId,
       imageSizing: this.imageSizing,
       fonts: { ...this.fonts },
       justify: this.justify,
       folder: this.folder,
-      fileName: this.fileName,
+      fileName: baseFileName(this.fileName),
       destination: this.destination(),
     });
   }
