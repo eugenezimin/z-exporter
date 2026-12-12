@@ -7,15 +7,13 @@ import {
   compileStyles,
   exactLine,
   halfPoints,
-  listGeometry,
   listLevels,
-  listMarkers,
-  listTextStart,
   ruleParagraph,
   spacerParagraph,
   textWidthPoints,
   twips,
 } from "../src/compile/word";
+import { listGeometry, listMarkers, listTextStart } from "../src/layout/lists";
 import { PLAIN } from "../src/presets/builtin";
 
 describe("unit conversion", () => {

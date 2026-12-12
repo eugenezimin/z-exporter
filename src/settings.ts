@@ -1,4 +1,4 @@
-import type { ImageSizing } from "./docx/writer";
+import type { ImageSizing } from "./layout/pictures";
 import { emptyDestinations, type RememberedDestinations } from "./export/remembered";
 import type { FontRole } from "./presets/types";
 

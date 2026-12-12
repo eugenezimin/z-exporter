@@ -24,17 +24,16 @@ import {
   cellMargins,
   compilePage,
   compileStyles,
-  listGeometry,
   listLevels,
-  listMarkers,
-  listTextStart,
   ruleParagraph,
   spacerParagraph,
   STYLE_IDS,
   textWidthPoints,
   twips,
-  type ListGeometry,
 } from "../compile/word";
+import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
+import { pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
+import { columnWidths } from "../layout/tables";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import type {
   Block,
@@ -79,8 +78,6 @@ interface ListContext {
   geometry: ListGeometry;
 }
 
-/** "full" stretches pictures that stand alone across the text width; "original" keeps their rendered size. */
-export type ImageSizing = "full" | "original";
 
 export interface WriteOptions {
   /** Measures text in a given font; defaults to a font-independent estimate. */
@@ -157,7 +154,7 @@ class Writer {
   /** Paragraphs holding pictures need room to grow, and a lone picture follows the preset alignment. */
   private pictureLayout(content: Inline[], box: InlineBox) {
     if (!content.some((inline) => inline.kind === "image")) return {};
-    const onlyPictures = content.every((inline) => inline.kind === "image" || inline.kind === "break");
+    const onlyPictures = picturesOnly(content);
     return {
       spacing: atLeastLine(box.size, box.lineHeight),
       ...(onlyPictures && this.preset.image.align === "center" ? { alignment: AlignmentType.CENTER } : {}),
@@ -231,7 +228,7 @@ class Writer {
   private table(block: ModelTable, list: ListContext | undefined): BodyChild[] {
     const { table } = this.preset;
     const frame = this.blockFrame(list);
-    const widths = this.columnWidths(block, frame.width);
+    const widths = columnWidths(block, frame.width, this.preset);
     const line = border(this.preset, table.border, table.borderWidth);
     const headerFill = resolveColor(this.preset, table.headerBackground);
 
@@ -253,19 +250,6 @@ class Writer {
       rows: [row(block.header, true), ...block.rows.map((cells) => row(cells, false))],
     });
     return [result, new Paragraph(spacerParagraph(table.spaceAfter))];
-  }
-
-  /**
-   * Keeps the proportions of the rendered columns, or makes them equal when the layout gave none.
-   * Full-width tables stretch to the available width; others only shrink when they're too wide.
-   */
-  private columnWidths(block: ModelTable, available: number): number[] {
-    const count = Math.max(block.header.length, ...block.rows.map((cells) => cells.length), 1);
-    const measured = block.columnWidths.length === count ? block.columnWidths : [];
-    if (measured.length === 0) return Array.from({ length: count }, () => available / count);
-    const total = measured.reduce((sum, width) => sum + width, 0);
-    const stretch = this.preset.table.width === "full" || total > available;
-    return stretch ? measured.map((width) => (width * available) / total) : measured;
   }
 
   private tableCell(
@@ -293,7 +277,7 @@ class Writer {
 
   private inlines(inlines: Inline[], box: InlineBox): ParagraphChild[] {
     const children: ParagraphChild[] = [];
-    const alone = inlines.every((inline) => inline.kind === "image" || inline.kind === "break");
+    const alone = picturesOnly(inlines);
     let index = 0;
     while (index < inlines.length) {
       const inline = inlines[index]!;
@@ -328,21 +312,13 @@ class Writer {
     }
   }
 
-  /**
-   * A size set in the note wins, then a picture alone in its paragraph fills the box when sizing
-   * is "full"; anything else keeps its rendered size. Nothing grows wider than its box.
-   */
   private picture(image: Image, box: InlineBox, alone: boolean): ImageRun | undefined {
-    if (!image.data || image.width <= 0 || image.height <= 0) return undefined;
-    const fill = alone && !image.sized && this.imageSizing === "full";
-    const scale = fill ? box.width / image.width : Math.min(1, box.width / image.width);
+    const size = pictureSize(image, box.width, alone, this.imageSizing);
+    if (!size || !image.data) return undefined;
     return new ImageRun({
       type: image.data.type,
       data: image.data.bytes,
-      transformation: {
-        width: Math.round(image.width * scale * PT_TO_PX),
-        height: Math.round(image.height * scale * PT_TO_PX),
-      },
+      transformation: { width: Math.round(size.width * PT_TO_PX), height: Math.round(size.height * PT_TO_PX) },
       altText: { name: image.alt || "Image", description: image.alt, title: image.alt },
     });
   }

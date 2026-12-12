@@ -3,7 +3,8 @@
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { getFrontMatterInfo, normalizePath, type App, type TFile } from "obsidian";
 import { textWidthPoints } from "../compile/word";
-import { writeDocx, type ImageSizing } from "../docx/writer";
+import { writeDocx } from "../docx/writer";
+import type { ImageSizing } from "../layout/pictures";
 import type { Preset } from "../presets/types";
 import { canvasMeasurer } from "../render/measure";
 import { renderNote } from "../render/render";

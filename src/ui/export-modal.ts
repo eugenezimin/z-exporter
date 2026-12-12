@@ -3,7 +3,7 @@
 
 import { FileSystemAdapter, Modal, Setting, type App, type TFile } from "obsidian";
 import { homedir } from "node:os";
-import type { ImageSizing } from "../docx/writer";
+import type { ImageSizing } from "../layout/pictures";
 import { displayFolder, docxFileName, resolveDestination, type Destination } from "../export/destination";
 import { destinationExists, noteFolder } from "../export/export-note";
 import type { DestinationSource, NoteDestination } from "../export/remembered";
