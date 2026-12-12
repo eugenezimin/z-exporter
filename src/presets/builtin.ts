@@ -166,7 +166,64 @@ export const REPORT: Preset = {
   image: { align: "center" },
 };
 
-export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT];
+// A paper or thesis look: Times New Roman at 12 pt, black headings and black-ruled tables.
+export const ACADEMIC: Preset = {
+  id: "academic",
+  name: "Academic",
+  page: { size: "A4", margins: [72, 72, 72, 72] },
+  fonts: { body: "Times New Roman", heading: "Times New Roman", mono: "Courier New" },
+  colors: {
+    text: "#000000",
+    heading: "#000000",
+    accent: "#1a3c7a",
+    muted: "#555555",
+    white: "#ffffff",
+    codeBackground: "#f2f2f2",
+    blockBackground: "#f5f5f5",
+    border: "#000000",
+    codeBorder: "#999999",
+    highlight: "#fff59d",
+  },
+  body: { align: "left", size: 12, lineHeight: 1.5, spaceBefore: 0, spaceAfter: 6 },
+  headings: {
+    h1: { size: 16, bold: true, color: "heading", lineHeight: 1.3, spaceBefore: 24, spaceAfter: 12 },
+    h2: { size: 14, bold: true, color: "heading", lineHeight: 1.3, spaceBefore: 18, spaceAfter: 6 },
+    h3: { size: 12, bold: true, color: "heading", lineHeight: 1.4, spaceBefore: 12, spaceAfter: 6 },
+    h4: { size: 12, bold: true, italic: true, color: "heading", lineHeight: 1.4, spaceBefore: 12, spaceAfter: 4 },
+    h5: { size: 12, bold: false, italic: true, color: "heading", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
+    h6: { size: 11, bold: false, italic: true, color: "muted", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
+  },
+  lists: { indent: 18, hanging: 18, gap: 6, bullets: ["•", "◦", "▪"], itemSpacing: 3 },
+  inlineCode: { size: 10.5, color: "text", background: "codeBackground" },
+  link: { color: "accent", underline: false },
+  highlight: { background: "highlight" },
+  codeBlock: {
+    size: 10,
+    lineHeight: 1.35,
+    color: "text",
+    background: "blockBackground",
+    border: "codeBorder",
+    borderWidth: 0.5,
+    padding: [6, 8],
+    spaceAfter: 10,
+  },
+  table: {
+    width: "full",
+    size: 11,
+    lineHeight: 1.3,
+    border: "border",
+    borderWidth: 0.5,
+    headerBackground: "white",
+    headerColor: "text",
+    headerBold: true,
+    cellPadding: [3, 5],
+    spaceAfter: 10,
+  },
+  rule: { color: "border", width: 0.5, spaceBefore: 12, spaceAfter: 12 },
+  image: { align: "center" },
+};
+
+export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT, ACADEMIC];
 
 /** The preset with this id, or Plain when it no longer exists. */
 export function findPreset(id: string | undefined): Preset {
