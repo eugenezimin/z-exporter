@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectImages, sniffImageType, vaultPathFromResourceUrl } from "../src/images/images";
+import { bytesFromDataUrl, collectImages, sniffImageType, vaultPathFromResourceUrl } from "../src/images/images";
 import type { Block } from "../src/model/types";
 
 describe("sniffImageType", () => {
@@ -51,5 +51,20 @@ describe("vaultPathFromResourceUrl", () => {
   it("ignores remote URLs and files outside the vault", () => {
     expect(vaultPathFromResourceUrl("https://example.com/a.png", base)).toBeUndefined();
     expect(vaultPathFromResourceUrl("app://abc/Users/me/Other/a.png", base)).toBeUndefined();
+  });
+});
+
+describe("bytesFromDataUrl", () => {
+  it("decodes base64 payloads", () => {
+    expect(Array.from(bytesFromDataUrl("data:image/png;base64,iVBORw==") ?? [])).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  });
+
+  it("decodes percent-encoded payloads such as inline SVG", () => {
+    const bytes = bytesFromDataUrl("data:image/svg+xml,%3Csvg%2F%3E");
+    expect(new TextDecoder().decode(bytes)).toBe("<svg/>");
+  });
+
+  it("ignores other URLs", () => {
+    expect(bytesFromDataUrl("https://example.com/a.png")).toBeUndefined();
   });
 });

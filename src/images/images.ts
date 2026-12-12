@@ -50,3 +50,12 @@ export function vaultPathFromResourceUrl(src: string, vaultBasePath: string): st
   const base = vaultBasePath.replace(/\/+$/, "") + "/";
   return absolute.startsWith(base) ? absolute.slice(base.length) : undefined;
 }
+
+/** The bytes of a `data:` URL, base64 or percent-encoded, or undefined for any other URL. */
+export function bytesFromDataUrl(src: string): Uint8Array<ArrayBuffer> | undefined {
+  const match = /^data:[^,]*?(;base64)?,(.*)$/is.exec(src);
+  if (!match) return undefined;
+  const payload = match[2] ?? "";
+  if (match[1]) return Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
+  return new TextEncoder().encode(decodeURIComponent(payload)) as Uint8Array<ArrayBuffer>;
+}
