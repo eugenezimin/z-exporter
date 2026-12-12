@@ -1,0 +1,84 @@
+// Loads the bytes of every picture in the model so the writer can embed them. Local pictures
+// are read from the vault; formats Word can't embed directly are converted to PNG.
+
+import { FileSystemAdapter, requestUrl, type App } from "obsidian";
+import { collectImages, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
+import type { Block, Image } from "../model/types";
+
+const PX_TO_PT = 0.75;
+/** Vector and unusual formats are rasterized at twice their rendered size so they stay sharp in print. */
+const RASTER_SCALE = 2;
+
+/** Loads every picture and returns the sources that could not be loaded. */
+export async function loadImages(app: App, blocks: Block[]): Promise<string[]> {
+  const failed: string[] = [];
+  await Promise.all(
+    collectImages(blocks).map(async (image) => {
+      try {
+        await loadImage(app, image);
+      } catch (error) {
+        console.warn("Word export could not load a picture", image.src, error);
+        failed.push(image.src);
+      }
+    }),
+  );
+  return failed;
+}
+
+async function loadImage(app: App, image: Image): Promise<void> {
+  const bytes = await readBytes(app, image.src);
+  const type = sniffImageType(bytes);
+  const blob = new Blob([bytes], { type: mimeOf(bytes, type) });
+  const bitmap = await createImageBitmap(blob).catch(() => undefined);
+
+  if (image.width <= 0 || image.height <= 0) {
+    const size = bitmap ?? (await decodeElement(blob));
+    image.width = size.width * PX_TO_PT;
+    image.height = size.height * PX_TO_PT;
+  }
+  bitmap?.close();
+
+  image.data = type ? { type, bytes } : { type: "png", bytes: await rasterize(blob, image) };
+}
+
+async function readBytes(app: App, src: string): Promise<Uint8Array<ArrayBuffer>> {
+  const adapter = app.vault.adapter;
+  const vaultPath = adapter instanceof FileSystemAdapter ? vaultPathFromResourceUrl(src, adapter.getBasePath()) : undefined;
+  if (vaultPath !== undefined) return new Uint8Array(await adapter.readBinary(vaultPath));
+  if (/^https?:/i.test(src)) return new Uint8Array((await requestUrl({ url: src })).arrayBuffer);
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+function mimeOf(bytes: Uint8Array, type: string | undefined): string {
+  if (type) return type === "jpg" ? "image/jpeg" : `image/${type}`;
+  const head = new TextDecoder().decode(bytes.subarray(0, 256)).trimStart();
+  return head.startsWith("<") ? "image/svg+xml" : "application/octet-stream";
+}
+
+/** SVG often can't become an ImageBitmap directly, but an <img> element decodes it. */
+async function decodeElement(blob: Blob): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function rasterize(blob: Blob, image: Image): Promise<Uint8Array<ArrayBuffer>> {
+  const source = await decodeElement(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round((image.width / PX_TO_PT) * RASTER_SCALE));
+  canvas.height = Math.max(1, Math.round((image.height / PX_TO_PT) * RASTER_SCALE));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas 2D context is unavailable");
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!png) throw new Error("Could not encode the picture as PNG");
+  return new Uint8Array(await png.arrayBuffer());
+}
