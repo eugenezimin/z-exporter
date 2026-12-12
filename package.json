@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-word-export",
+  "name": "z-exporter",
   "version": "0.1.0",
-  "description": "Export Obsidian notes to Word documents that look like the chosen preset.",
+  "description": "Export Obsidian notes to Word and PDF documents that look like the chosen preset.",
   "main": "main.js",
   "type": "module",
   "private": true,
@@ -10,8 +10,8 @@
     "build": "tsc --noEmit && node esbuild.config.mjs production",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev:vault": "OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/word-export node esbuild.config.mjs",
-    "build:vault": "tsc --noEmit && OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/word-export node esbuild.config.mjs production"
+    "dev:vault": "OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/z-exporter node esbuild.config.mjs",
+    "build:vault": "tsc --noEmit && OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/z-exporter node esbuild.config.mjs production"
   },
   "license": "MIT",
   "dependencies": {
