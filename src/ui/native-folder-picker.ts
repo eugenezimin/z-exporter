@@ -15,7 +15,6 @@ export type FolderPicker = () => Promise<string | undefined>;
 export function nativeFolderPicker(): FolderPicker | undefined {
   let dialog: ElectronDialog | undefined;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const electron = require("electron") as { remote?: { dialog?: ElectronDialog } };
     dialog = electron.remote?.dialog;
   } catch {
