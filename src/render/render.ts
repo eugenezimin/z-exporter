@@ -25,7 +25,7 @@ export async function renderNote(
   component.load();
 
   // The container stays in the document so layout and computed styles work, but off screen.
-  const root = document.body.createDiv({ cls: "markdown-preview-view markdown-rendered word-export-offscreen" });
+  const root = document.body.createDiv({ cls: "markdown-preview-view markdown-rendered z-exporter-offscreen" });
   root.setCssStyles({
     position: "fixed",
     left: "-100000px",

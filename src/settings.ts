@@ -4,7 +4,7 @@ import { emptyDestinations, type RememberedDestinations } from "./export/remembe
 import type { FontRole } from "./presets/types";
 
 /** Choices the export dialog remembers between exports. */
-export interface WordExportSettings {
+export interface ZExporterSettings {
   format: ExportFormat;
   presetId: string;
   imageSizing: ImageSizing;
@@ -16,7 +16,7 @@ export interface WordExportSettings {
   destinations: RememberedDestinations;
 }
 
-export const DEFAULT_SETTINGS: WordExportSettings = {
+export const DEFAULT_SETTINGS: ZExporterSettings = {
   format: "docx",
   presetId: "plain",
   imageSizing: "full",
@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: WordExportSettings = {
 };
 
 /** Fills in anything an older saved version of the settings lacks. */
-export function loadSettings(saved: Partial<WordExportSettings> | null): WordExportSettings {
+export function loadSettings(saved: Partial<ZExporterSettings> | null): ZExporterSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...saved,

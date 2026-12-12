@@ -1,13 +1,13 @@
-.word-export-wide-input {
+.z-exporter-wide-input {
   width: 100%;
   min-width: 16em;
 }
 
-.word-export-warning:empty {
+.z-exporter-warning:empty {
   display: none;
 }
 
-.word-export-warning {
+.z-exporter-warning {
   margin: 0.5em 0;
 }
 
@@ -15,6 +15,6 @@
  * Obsidian pads heading rows horizontally for grouped settings, but plain rows in a dialog have
  * no horizontal padding, so headings would sit further in than the title and the other rows.
  */
-.word-export-modal .setting-item-heading {
+.z-exporter-modal .setting-item-heading {
   padding-inline: 0;
 }

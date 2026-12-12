@@ -20,7 +20,7 @@ export async function loadImages(app: App, blocks: Block[], minWidth: number): P
       try {
         await loadImage(app, image, minWidth);
       } catch (error) {
-        console.warn("Word export could not load a picture", image.src, error);
+        console.warn("Z-Exporter could not load a picture", image.src, error);
         failed.push(image.src);
       }
     }),

@@ -17,7 +17,7 @@ import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
 import type { FontRole } from "../presets/types";
-import type { WordExportSettings } from "../settings";
+import type { ZExporterSettings } from "../settings";
 import { FontSuggest } from "./font-suggest";
 import { FolderSuggest } from "./folder-suggest";
 import { nativeFolderPicker } from "./native-folder-picker";
@@ -75,7 +75,7 @@ export class ExportModal extends Modal {
   constructor(
     app: App,
     private readonly file: TFile,
-    settings: WordExportSettings,
+    settings: ZExporterSettings,
     private readonly initial: NoteDestination & { source: DestinationSource },
     private readonly onSubmit: (choice: ExportChoice) => void,
   ) {
@@ -91,7 +91,7 @@ export class ExportModal extends Modal {
 
   override onOpen(): void {
     this.setTitle(`Export “${this.file.basename}”`);
-    this.modalEl.addClass("word-export-modal");
+    this.modalEl.addClass("z-exporter-modal");
     const { contentEl } = this;
     let fileNameInput: HTMLInputElement | undefined;
 
@@ -145,12 +145,12 @@ export class ExportModal extends Modal {
           this.fonts[field.role] = value;
           void this.refreshFontWarning();
         });
-        text.inputEl.addClass("word-export-wide-input");
+        text.inputEl.addClass("z-exporter-wide-input");
         this.fontInputs.set(field.role, text.inputEl);
         new FontSuggest(this.app, text.inputEl, field.monospace);
       });
     }
-    this.fontWarningEl = contentEl.createDiv({ cls: "mod-warning word-export-warning" });
+    this.fontWarningEl = contentEl.createDiv({ cls: "mod-warning z-exporter-warning" });
     this.showPresetFonts();
     void this.refreshFontWarning();
 
@@ -182,7 +182,7 @@ export class ExportModal extends Modal {
           this.folder = value;
           void this.refreshWarning();
         });
-        text.inputEl.addClass("word-export-wide-input");
+        text.inputEl.addClass("z-exporter-wide-input");
         folderInput = text.inputEl;
         new FolderSuggest(this.app, text.inputEl);
       });
@@ -204,11 +204,11 @@ export class ExportModal extends Modal {
         this.fileName = value;
         void this.refreshWarning();
       });
-      text.inputEl.addClass("word-export-wide-input");
+      text.inputEl.addClass("z-exporter-wide-input");
       fileNameInput = text.inputEl;
     });
 
-    this.warningEl = contentEl.createDiv({ cls: "mod-warning word-export-warning" });
+    this.warningEl = contentEl.createDiv({ cls: "mod-warning z-exporter-warning" });
 
     new Setting(contentEl)
       .addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))

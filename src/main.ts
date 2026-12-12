@@ -5,14 +5,14 @@ import { exportNote, noteFolder } from "./export/export-note";
 import { forgetRemembered, recallDestination, rememberDestination, renameRemembered } from "./export/remembered";
 import { findPreset } from "./presets/builtin";
 import { customizePreset } from "./presets/customize";
-import { DEFAULT_SETTINGS, loadSettings, type WordExportSettings } from "./settings";
+import { DEFAULT_SETTINGS, loadSettings, type ZExporterSettings } from "./settings";
 import { ExportModal, FORMAT_LABELS, vaultBasePath, type ExportChoice } from "./ui/export-modal";
 
-export default class WordExportPlugin extends Plugin {
-  private exportSettings: WordExportSettings = { ...DEFAULT_SETTINGS };
+export default class ZExporterPlugin extends Plugin {
+  private exportSettings: ZExporterSettings = { ...DEFAULT_SETTINGS };
 
   override async onload(): Promise<void> {
-    this.exportSettings = loadSettings((await this.loadData()) as Partial<WordExportSettings> | null);
+    this.exportSettings = loadSettings((await this.loadData()) as Partial<ZExporterSettings> | null);
 
     this.addCommand({
       id: "export-current-note",
@@ -62,7 +62,7 @@ export default class WordExportPlugin extends Plugin {
   }
 
   private async updateDestinations(
-    change: (memory: WordExportSettings["destinations"]) => WordExportSettings["destinations"],
+    change: (memory: ZExporterSettings["destinations"]) => ZExporterSettings["destinations"],
   ): Promise<void> {
     const destinations = change(this.exportSettings.destinations);
     // Rename and delete events fire for every file, so only write when something changed.
