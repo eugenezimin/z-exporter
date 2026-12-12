@@ -55,4 +55,120 @@ export const PLAIN: Preset = {
   image: { align: "center" },
 };
 
-export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN];
+// A book-like look: serif text, generous leading, quiet navy headings and open tables.
+export const CLASSIC: Preset = {
+  id: "classic",
+  name: "Classic",
+  page: { size: "A4", margins: [72, 72, 72, 72] },
+  fonts: { body: "Georgia", heading: "Georgia", mono: "Courier New" },
+  colors: {
+    text: "#222222",
+    heading: "#1c2e4a",
+    accent: "#1f4e8c",
+    muted: "#6b6b6b",
+    codeBackground: "#f3f1ec",
+    blockBackground: "#f7f5f0",
+    border: "#c9c2b4",
+    highlight: "#fbeeb8",
+  },
+  body: { size: 11.5, lineHeight: 1.55, spaceBefore: 0, spaceAfter: 9 },
+  headings: {
+    h1: { size: 24, bold: false, color: "heading", lineHeight: 1.2, spaceBefore: 24, spaceAfter: 12 },
+    h2: { size: 18, bold: false, color: "heading", lineHeight: 1.25, spaceBefore: 20, spaceAfter: 8 },
+    h3: { size: 14, bold: true, color: "heading", lineHeight: 1.3, spaceBefore: 16, spaceAfter: 6 },
+    h4: { size: 12, bold: true, color: "heading", lineHeight: 1.3, spaceBefore: 12, spaceAfter: 4 },
+    h5: { size: 11.5, bold: true, italic: true, color: "heading", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
+    h6: { size: 11.5, bold: false, italic: true, color: "muted", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
+  },
+  lists: { indent: 20, hanging: 16, gap: 6, bullets: ["•", "–", "·"], itemSpacing: 3 },
+  inlineCode: { size: 10, color: "text", background: "codeBackground" },
+  link: { color: "accent", underline: false },
+  highlight: { background: "highlight" },
+  codeBlock: {
+    size: 9.5,
+    lineHeight: 1.45,
+    color: "text",
+    background: "blockBackground",
+    border: "border",
+    borderWidth: 0.5,
+    padding: [8, 12],
+    spaceAfter: 12,
+  },
+  table: {
+    width: "full",
+    size: 10.5,
+    lineHeight: 1.4,
+    border: "border",
+    borderWidth: 0.5,
+    headerBackground: "blockBackground",
+    headerColor: "heading",
+    headerBold: true,
+    cellPadding: [5, 7],
+    spaceAfter: 12,
+  },
+  rule: { color: "border", width: 0.75, spaceBefore: 14, spaceAfter: 14 },
+  image: { align: "center" },
+};
+
+// A corporate report look: compact sans-serif text, blue headings and solid blue table headers.
+export const REPORT: Preset = {
+  id: "report",
+  name: "Report",
+  page: { size: "A4", margins: [64, 64, 64, 64] },
+  fonts: { body: "Arial", heading: "Trebuchet MS", mono: "Courier New" },
+  colors: {
+    text: "#1a1a1a",
+    heading: "#0b4f8a",
+    accent: "#0b6fc2",
+    muted: "#5c6670",
+    white: "#ffffff",
+    codeBackground: "#eef2f6",
+    blockBackground: "#f4f7fa",
+    border: "#b8c4d0",
+    highlight: "#fff2a8",
+  },
+  body: { size: 10.5, lineHeight: 1.4, spaceBefore: 0, spaceAfter: 7 },
+  headings: {
+    h1: { size: 22, bold: true, color: "heading", lineHeight: 1.2, spaceBefore: 18, spaceAfter: 10 },
+    h2: { size: 16, bold: true, color: "heading", lineHeight: 1.25, spaceBefore: 16, spaceAfter: 6 },
+    h3: { size: 13, bold: true, color: "accent", lineHeight: 1.3, spaceBefore: 12, spaceAfter: 4 },
+    h4: { size: 11.5, bold: true, color: "text", lineHeight: 1.3, spaceBefore: 10, spaceAfter: 4 },
+    h5: { size: 10.5, bold: true, color: "text", lineHeight: 1.4, spaceBefore: 8, spaceAfter: 2 },
+    h6: { size: 10.5, bold: true, color: "muted", lineHeight: 1.4, spaceBefore: 8, spaceAfter: 2 },
+  },
+  lists: { indent: 16, hanging: 12, gap: 5, bullets: ["■", "□", "▪"], itemSpacing: 2 },
+  inlineCode: { size: 9.5, color: "heading", background: "codeBackground" },
+  link: { color: "accent", underline: true },
+  highlight: { background: "highlight" },
+  codeBlock: {
+    size: 9,
+    lineHeight: 1.4,
+    color: "text",
+    background: "blockBackground",
+    border: "border",
+    borderWidth: 0.75,
+    padding: [6, 8],
+    spaceAfter: 8,
+  },
+  table: {
+    width: "full",
+    size: 9.5,
+    lineHeight: 1.3,
+    border: "border",
+    borderWidth: 0.5,
+    headerBackground: "heading",
+    headerColor: "white",
+    headerBold: true,
+    cellPadding: [3, 5],
+    spaceAfter: 8,
+  },
+  rule: { color: "heading", width: 1.5, spaceBefore: 10, spaceAfter: 10 },
+  image: { align: "center" },
+};
+
+export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT];
+
+/** The preset with this id, or Plain when it no longer exists. */
+export function findPreset(id: string | undefined): Preset {
+  return BUILTIN_PRESETS.find((preset) => preset.id === id) ?? PLAIN;
+}
