@@ -1,6 +1,6 @@
 import esbuild from "esbuild";
-import builtins from "builtin-modules";
 import { copyFile, mkdir } from "node:fs/promises";
+import { builtinModules } from "node:module";
 import path from "node:path";
 
 const production = process.argv[2] === "production";
@@ -24,7 +24,7 @@ const installPlugin = {
 const context = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
-  external: ["obsidian", "electron", "@codemirror/*", "@lezer/*", ...builtins],
+  external: ["obsidian", "electron", "@codemirror/*", "@lezer/*", ...builtinModules, ...builtinModules.map((name) => `node:${name}`)],
   format: "cjs",
   target: "es2022",
   logLevel: "info",

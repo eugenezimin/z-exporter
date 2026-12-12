@@ -22,7 +22,6 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "builtin-modules": "^5.5.0",
     "esbuild": "^0.28.2",
     "jsdom": "^31.2.0",
     "jszip": "^3.10.2",
