@@ -279,7 +279,66 @@ export const MODERN: Preset = {
   image: { align: "center" },
 };
 
-export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT, ACADEMIC, MODERN];
+// A look for engineering documents: Arial text, slate headings, dark code blocks and table headers.
+export const TECHNICAL: Preset = {
+  id: "technical",
+  name: "Technical",
+  page: { size: "A4", margins: [64, 64, 64, 64] },
+  fonts: { body: "Arial", heading: "Arial", mono: "Courier New" },
+  colors: {
+    text: "#1e293b",
+    heading: "#0f172a",
+    accent: "#2563eb",
+    muted: "#64748b",
+    white: "#ffffff",
+    inlineCode: "#b42318",
+    codeBackground: "#f1f3f6",
+    codeBlock: "#1e2430",
+    codeText: "#e5e7eb",
+    tableHeader: "#334155",
+    border: "#cbd5e1",
+    highlight: "#fef08a",
+  },
+  body: { align: "left", size: 10.5, lineHeight: 1.45, spaceBefore: 0, spaceAfter: 7 },
+  headings: {
+    h1: { size: 20, bold: true, color: "heading", lineHeight: 1.2, spaceBefore: 18, spaceAfter: 10 },
+    h2: { size: 15, bold: true, color: "heading", lineHeight: 1.25, spaceBefore: 16, spaceAfter: 6 },
+    h3: { size: 12.5, bold: true, color: "heading", lineHeight: 1.3, spaceBefore: 12, spaceAfter: 4 },
+    h4: { size: 11, bold: true, color: "text", lineHeight: 1.35, spaceBefore: 10, spaceAfter: 4 },
+    h5: { size: 10.5, bold: true, color: "muted", lineHeight: 1.4, spaceBefore: 8, spaceAfter: 2 },
+    h6: { size: 10.5, bold: false, italic: true, color: "muted", lineHeight: 1.4, spaceBefore: 8, spaceAfter: 2 },
+  },
+  lists: { indent: 16, hanging: 13, gap: 5, bullets: ["•", "◦", "▪"], itemSpacing: 2 },
+  inlineCode: { size: 9.5, color: "inlineCode", background: "codeBackground" },
+  link: { color: "accent", underline: true },
+  highlight: { background: "highlight" },
+  codeBlock: {
+    size: 9,
+    lineHeight: 1.45,
+    color: "codeText",
+    background: "codeBlock",
+    border: "codeBlock",
+    borderWidth: 0.5,
+    padding: [8, 10],
+    spaceAfter: 10,
+  },
+  table: {
+    width: "full",
+    size: 9.5,
+    lineHeight: 1.3,
+    border: "border",
+    borderWidth: 0.5,
+    headerBackground: "tableHeader",
+    headerColor: "white",
+    headerBold: true,
+    cellPadding: [4, 6],
+    spaceAfter: 9,
+  },
+  rule: { color: "border", width: 1, spaceBefore: 10, spaceAfter: 10 },
+  image: { align: "center" },
+};
+
+export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT, ACADEMIC, MODERN, TECHNICAL];
 
 /** The preset with this id, or Plain when it no longer exists. */
 export function findPreset(id: string | undefined): Preset {
