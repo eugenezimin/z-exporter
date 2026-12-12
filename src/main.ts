@@ -1,16 +1,35 @@
 import { Notice, Plugin, TFile } from "obsidian";
-import { exportNote } from "./export/export-note";
-import { PLAIN } from "./presets/builtin";
+import { homedir } from "node:os";
+import { resolveDestination } from "./export/destination";
+import { exportNote, noteFolder } from "./export/export-note";
+import { findPreset } from "./presets/builtin";
+import { DEFAULT_SETTINGS, type WordExportSettings } from "./settings";
+import { ExportModal, vaultBasePath, type ExportChoice } from "./ui/export-modal";
 
 export default class WordExportPlugin extends Plugin {
+  private exportSettings: WordExportSettings = { ...DEFAULT_SETTINGS };
+
   override async onload(): Promise<void> {
+    this.exportSettings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<WordExportSettings> | null) };
+
     this.addCommand({
       id: "export-current-note",
-      name: "Export current note to Word",
+      name: "Export current note to Word…",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!isMarkdown(file)) return false;
-        if (!checking) void this.export(file);
+        if (!checking) this.openDialog(file);
+        return true;
+      },
+    });
+
+    this.addCommand({
+      id: "export-current-note-last-settings",
+      name: "Export current note to Word with last settings",
+      checkCallback: (checking) => {
+        const file = this.app.workspace.getActiveFile();
+        if (!isMarkdown(file)) return false;
+        if (!checking) void this.quickExport(file);
         return true;
       },
     });
@@ -20,25 +39,43 @@ export default class WordExportPlugin extends Plugin {
         if (!isMarkdown(file)) return;
         menu.addItem((item) =>
           item
-            .setTitle("Export to Word")
+            .setTitle("Export to Word…")
             .setIcon("file-output")
-            .onClick(() => void this.export(file)),
+            .onClick(() => this.openDialog(file)),
         );
       }),
     );
   }
 
-  private async export(file: TFile): Promise<void> {
-    const notice = new Notice(`Exporting ${file.basename} to Word…`, 0);
+  private openDialog(file: TFile): void {
+    new ExportModal(this.app, file, this.exportSettings, (choice) => void this.export(file, choice)).open();
+  }
+
+  /** Exports next to the note with the preset and picture sizing used last time. */
+  private async quickExport(file: TFile): Promise<void> {
+    const destination = resolveDestination(noteFolder(file), file.basename, vaultBasePath(this.app), homedir());
+    await this.export(file, { ...this.exportSettings, destination });
+  }
+
+  private async export(file: TFile, choice: ExportChoice): Promise<void> {
+    this.exportSettings = { presetId: choice.presetId, imageSizing: choice.imageSizing };
+    await this.saveData(this.exportSettings);
+
+    const preset = findPreset(choice.presetId);
+    const notice = new Notice(`Exporting ${file.basename} to Word with ${preset.name}…`, 0);
     try {
-      const { file: output, missingImages } = await exportNote(this.app, file, PLAIN);
+      const { path, missingImages } = await exportNote(this.app, file, {
+        preset,
+        imageSizing: choice.imageSizing,
+        destination: choice.destination,
+      });
       const skipped = missingImages.length > 0 ? ` (${missingImages.length} picture(s) could not be loaded)` : "";
-      notice.setMessage(`Saved ${output.path}${skipped}`);
+      notice.setMessage(`Saved ${path}${skipped}`);
     } catch (error) {
       console.error("Word export failed", error);
       notice.setMessage(`Word export failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
-      window.setTimeout(() => notice.hide(), 4000);
+      window.setTimeout(() => notice.hide(), 5000);
     }
   }
 }

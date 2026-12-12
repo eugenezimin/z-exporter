@@ -1,21 +1,31 @@
-// Runs the export pipeline for one note: render, walk, write, and save the .docx beside the note.
+// Runs the export pipeline for one note: render, walk, load pictures, write, and save.
 
+import { access, mkdir, writeFile } from "node:fs/promises";
 import { getFrontMatterInfo, normalizePath, type App, type TFile } from "obsidian";
 import { textWidthPoints } from "../compile/word";
-import { writeDocx } from "../docx/writer";
+import { writeDocx, type ImageSizing } from "../docx/writer";
 import type { Preset } from "../presets/types";
 import { canvasMeasurer } from "../render/measure";
 import { renderNote } from "../render/render";
-import { loadImages } from "./load-images";
 import { walkBlocks } from "../walk/walker";
+import type { Destination } from "./destination";
+import { loadImages } from "./load-images";
+
+export interface ExportOptions {
+  preset: Preset;
+  imageSizing: ImageSizing;
+  destination: Destination;
+}
 
 export interface ExportResult {
-  file: TFile;
+  /** Where the file was written, vault-relative or absolute. */
+  path: string;
   /** Sources of pictures that could not be loaded and were left out. */
   missingImages: string[];
 }
 
-export async function exportNote(app: App, file: TFile, preset: Preset): Promise<ExportResult> {
+export async function exportNote(app: App, file: TFile, options: ExportOptions): Promise<ExportResult> {
+  const { preset, imageSizing, destination } = options;
   const content = await app.vault.cachedRead(file);
   const markdown = content.slice(getFrontMatterInfo(content).contentStart);
 
@@ -28,20 +38,39 @@ export async function exportNote(app: App, file: TFile, preset: Preset): Promise
   }
 
   const missingImages = await loadImages(app, blocks, textWidthPoints(preset));
-  const data = await writeDocx({ title: file.basename, blocks }, preset, { measureText: canvasMeasurer() });
-  return { file: await save(app, outputPath(file), data), missingImages };
+  const data = await writeDocx({ title: file.basename, blocks }, preset, {
+    measureText: canvasMeasurer(),
+    imageSizing,
+  });
+  await save(app, destination, data);
+  return { path: destination.path, missingImages };
 }
 
-function outputPath(file: TFile): string {
-  const folder = file.parent && !file.parent.isRoot() ? `${file.parent.path}/` : "";
-  return normalizePath(`${folder}${file.basename}.docx`);
+/** The note's own folder, where exports go unless the user picks another. */
+export function noteFolder(file: TFile): string {
+  return file.parent && !file.parent.isRoot() ? file.parent.path : "";
 }
 
-async function save(app: App, path: string, data: ArrayBuffer): Promise<TFile> {
-  const existing = app.vault.getFileByPath(path);
-  if (existing) {
-    await app.vault.modifyBinary(existing, data);
-    return existing;
+async function save(app: App, destination: Destination, data: ArrayBuffer): Promise<void> {
+  if (destination.kind === "filesystem") {
+    await mkdir(destination.folder, { recursive: true });
+    await writeFile(destination.path, new Uint8Array(data));
+    return;
   }
-  return app.vault.createBinary(path, data);
+  const path = normalizePath(destination.path);
+  if (destination.folder && !app.vault.getFolderByPath(normalizePath(destination.folder))) {
+    await app.vault.createFolder(normalizePath(destination.folder));
+  }
+  const existing = app.vault.getFileByPath(path);
+  if (existing) await app.vault.modifyBinary(existing, data);
+  else await app.vault.createBinary(path, data);
+}
+
+/** Whether an export would replace an existing file. */
+export async function destinationExists(app: App, destination: Destination): Promise<boolean> {
+  if (destination.kind === "vault") return app.vault.getAbstractFileByPath(normalizePath(destination.path)) !== null;
+  return access(destination.path).then(
+    () => true,
+    () => false,
+  );
 }
