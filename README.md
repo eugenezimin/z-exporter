@@ -12,7 +12,7 @@ Z-Exporter is an Obsidian plugin that exports notes to Word (.docx) and PDF with
 
 Z-Exporter needs nothing but Obsidian. It never calls Microsoft Word, LibreOffice, Pandoc, LaTeX or any other converter, it downloads nothing when you export except pictures a note embeds from the web, and you don't need Word on your computer to create Word files.
 
-The PDF engine is Z-Exporter's own code, written without any PDF library. It reads your installed fonts itself, keeps only the glyphs a document uses, lays out every line and page, and writes the PDF file directly. Word files are built inside the plugin with [docx](https://github.com/dolanmiu/docx), an open-source library bundled into Z-Exporter, which is the plugin's only dependency, and the result opens in any app that reads .docx files.
+The PDF engine is Z-Exporter's own code, written without any PDF library. It reads your installed fonts itself, keeps only the glyphs a document uses, lays out every line and page, and writes the PDF file directly.
 
 ## What it exports
 
