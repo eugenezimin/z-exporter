@@ -90,6 +90,11 @@ describe("writeDocx", () => {
     expect(files["word/numbering.xml"]).toContain('<w:start w:val="4"/>');
   });
 
+  it("keeps justified lines that end in a manual break from stretching", async () => {
+    const zip = await JSZip.loadAsync(await writeDocx(model, PLAIN));
+    expect(await zip.file("word/settings.xml")?.async("string")).toContain("<w:doNotExpandShiftReturn/>");
+  });
+
   it("stores the preset's body defaults with exact line spacing", () => {
     const styles = files["word/styles.xml"]!;
     expect(styles).toMatch(/<w:docDefaults>.*w:line="330".*w:lineRule="exact"/s);

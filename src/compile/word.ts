@@ -60,6 +60,7 @@ function headingStyle(preset: Preset, heading: HeadingStyle) {
       ...exactLine(heading.size, heading.lineHeight ?? preset.body.lineHeight),
     },
     keepNext: true,
+    alignment: AlignmentType.LEFT,
   };
   return { run, paragraph };
 }
@@ -75,6 +76,7 @@ export function compileStyles(preset: Preset): IStylesOptions {
           color: resolveColor(preset, "text"),
         },
         paragraph: {
+          alignment: body.align === "justify" ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
           spacing: {
             before: twips(body.spaceBefore),
             after: twips(body.spaceAfter),
@@ -109,6 +111,7 @@ export function compileStyles(preset: Preset): IStylesOptions {
           color: resolveColor(preset, preset.codeBlock.color),
         },
         paragraph: {
+          alignment: AlignmentType.LEFT,
           spacing: { before: 0, after: 0, ...exactLine(preset.codeBlock.size, preset.codeBlock.lineHeight) },
         },
       },
@@ -118,6 +121,7 @@ export function compileStyles(preset: Preset): IStylesOptions {
         basedOn: "Normal",
         run: { size: halfPoints(preset.table.size) },
         paragraph: {
+          alignment: AlignmentType.LEFT,
           spacing: { before: 0, after: 0, ...exactLine(preset.table.size, preset.table.lineHeight) },
         },
       },

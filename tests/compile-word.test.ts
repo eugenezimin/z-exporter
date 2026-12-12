@@ -35,6 +35,16 @@ describe("compileStyles", () => {
   it("sets the body font, size, color and spacing as document defaults", () => {
     expect(styles.default?.document?.run).toMatchObject({ font: "Arial", size: 22, color: "1F2328" });
     expect(styles.default?.document?.paragraph?.spacing).toEqual({ before: 0, after: 160, line: 330, lineRule: "exact" });
+    expect(styles.default?.document?.paragraph?.alignment).toBe("left");
+  });
+
+  it("justifies body text when the preset asks, keeping headings, tables and code left-aligned", () => {
+    const justified = compileStyles({ ...PLAIN, body: { ...PLAIN.body, align: "justify" } });
+    expect(justified.default?.document?.paragraph?.alignment).toBe("both");
+    expect(justified.default?.heading2?.paragraph?.alignment).toBe("left");
+    for (const id of ["CodeBlock", "TableText"]) {
+      expect(justified.paragraphStyles?.find((s) => s.id === id)?.paragraph?.alignment).toBe("left");
+    }
   });
 
   it("compiles headings with their own line height and keep-with-next", () => {

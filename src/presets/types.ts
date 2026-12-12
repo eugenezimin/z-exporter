@@ -29,6 +29,8 @@ export interface Preset {
   fonts: Record<FontRole, string>;
   colors: { text: string } & Record<string, string>;
   body: {
+    /** Alignment of body paragraphs and list items; headings, tables and code stay left-aligned. */
+    align: "left" | "justify";
     size: number;
     /** Multiple of the font size, rendered in Word as exact line spacing. */
     lineHeight: number;

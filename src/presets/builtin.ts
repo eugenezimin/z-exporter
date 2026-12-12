@@ -16,7 +16,7 @@ export const PLAIN: Preset = {
     border: "#d0d7de",
     highlight: "#fff3a3",
   },
-  body: { size: 11, lineHeight: 1.5, spaceBefore: 0, spaceAfter: 8 },
+  body: { align: "left", size: 11, lineHeight: 1.5, spaceBefore: 0, spaceAfter: 8 },
   headings: {
     h1: { size: 22, bold: true, color: "heading", font: "heading", lineHeight: 1.25, spaceBefore: 20, spaceAfter: 10 },
     h2: { size: 17, bold: true, color: "heading", font: "heading", lineHeight: 1.25, spaceBefore: 18, spaceAfter: 8 },
@@ -71,7 +71,7 @@ export const CLASSIC: Preset = {
     border: "#c9c2b4",
     highlight: "#fbeeb8",
   },
-  body: { size: 11.5, lineHeight: 1.55, spaceBefore: 0, spaceAfter: 9 },
+  body: { align: "left", size: 11.5, lineHeight: 1.55, spaceBefore: 0, spaceAfter: 9 },
   headings: {
     h1: { size: 24, bold: false, color: "heading", lineHeight: 1.2, spaceBefore: 24, spaceAfter: 12 },
     h2: { size: 18, bold: false, color: "heading", lineHeight: 1.25, spaceBefore: 20, spaceAfter: 8 },
@@ -127,7 +127,7 @@ export const REPORT: Preset = {
     border: "#b8c4d0",
     highlight: "#fff2a8",
   },
-  body: { size: 10.5, lineHeight: 1.4, spaceBefore: 0, spaceAfter: 7 },
+  body: { align: "left", size: 10.5, lineHeight: 1.4, spaceBefore: 0, spaceAfter: 7 },
   headings: {
     h1: { size: 22, bold: true, color: "heading", lineHeight: 1.2, spaceBefore: 18, spaceAfter: 10 },
     h2: { size: 16, bold: true, color: "heading", lineHeight: 1.25, spaceBefore: 16, spaceAfter: 6 },

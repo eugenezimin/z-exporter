@@ -116,6 +116,8 @@ class Writer {
     return new Document({
       title: model.title,
       styles: compileStyles(this.preset),
+      // Without this, Word stretches a justified line that ends in a manual line break across the page.
+      compatibility: { doNotExpandShiftReturn: true },
       numbering: { config: this.numbering },
       sections: [{ properties: compilePage(this.preset), children }],
     });
