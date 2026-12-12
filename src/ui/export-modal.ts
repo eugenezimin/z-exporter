@@ -194,6 +194,8 @@ export class ExportModal extends Modal {
       });
     const pickFolder = nativeFolderPicker();
     if (pickFolder) {
+      // Leaves room at the end of the field for the icon that sits inside it.
+      folderInput?.addClass("z-exporter-with-icon");
       folderSetting.addExtraButton((button) =>
         button.setIcon("folder-open").setTooltip("Browse…").onClick(async () => {
           const picked = await pickFolder();

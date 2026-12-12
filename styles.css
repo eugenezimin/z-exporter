@@ -24,7 +24,7 @@
   transform: translateY(-50%);
 }
 
-.z-exporter-modal .z-exporter-field > .setting-item-control:has(.extra-setting-button) input[type="text"] {
+.z-exporter-modal .z-exporter-field > .setting-item-control input[type="text"].z-exporter-with-icon {
   padding-inline-end: calc(var(--icon-size, 18px) + var(--size-4-3, 12px));
 }
 
