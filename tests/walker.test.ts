@@ -103,4 +103,58 @@ describe("walkBlocks", () => {
   it("drops empty paragraphs and frontmatter", () => {
     expect(walk(`<pre class="frontmatter">title: x</pre><p> </p>`)).toEqual([]);
   });
+
+  it("reads horizontal rules", () => {
+    expect(walk(`<div class="el-hr"><hr></div>`)).toEqual([{ kind: "rule" }]);
+  });
+
+  it("keeps code block lines exactly and ignores Prism spans and the copy button", () => {
+    const blocks = walk(`<div class="el-pre"><pre class="language-markdown"><code class="language-markdown is-loaded"><span class="token title"># Title</span>
+| a |	b |
+    indented
+</code><button class="copy-code-button">Copy</button></pre></div>`);
+    expect(blocks).toEqual([{ kind: "code", language: "markdown", lines: ["# Title", "| a |    b |", "    indented"] }]);
+  });
+
+  it("reads tables with header, alignment and cell formatting", () => {
+    const [table] = walk(`<div class="el-table"><table>
+      <thead><tr><th dir="auto">Name</th><th style="text-align: center;">Value</th></tr></thead>
+      <tbody>
+        <tr><td><strong>one</strong></td><td style="text-align: center;">1<br>uno</td></tr>
+        <tr><td>two</td><td></td></tr>
+      </tbody></table></div>`);
+    expect(table).toEqual({
+      kind: "table",
+      align: [undefined, "center"],
+      columnWidths: [],
+      header: [
+        { content: [{ kind: "text", text: "Name", marks: {} }] },
+        { content: [{ kind: "text", text: "Value", marks: {} }] },
+      ],
+      rows: [
+        [
+          { content: [{ kind: "text", text: "one", marks: { bold: true } }] },
+          { content: [{ kind: "text", text: "1", marks: {} }, { kind: "break" }, { kind: "text", text: "uno", marks: {} }] },
+        ],
+        [{ content: [{ kind: "text", text: "two", marks: {} }] }, { content: [] }],
+      ],
+    });
+  });
+
+  it("measures rendered column widths in points", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody></tbody></table>`;
+    const [first, second] = Array.from(root.querySelectorAll("th"));
+    first!.getBoundingClientRect = () => ({ width: 200 }) as DOMRect;
+    second!.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
+    expect(walkBlocks(root)[0]).toMatchObject({ columnWidths: [150, 300] });
+  });
+
+  it("reads images with their rendered size in points", () => {
+    const [paragraph] = walk(`<p><img alt="Figure 1" src="app://local/diagrams/one.png?123" width="640" height="320"></p>`);
+    expect(paragraph).toEqual({
+      kind: "paragraph",
+      content: [{ kind: "image", src: "app://local/diagrams/one.png?123", alt: "Figure 1", width: 480, height: 240 }],
+    });
+  });
 });
