@@ -2,6 +2,8 @@
 
 Z-Exporter is an Obsidian plugin that exports notes to Word (.docx) and PDF with the same look. You pick a preset, fonts and alignment, and both formats are laid out from one shared model, so the Word file stays fully editable and the PDF matches it.
 
+![The same note exported with the Plain, Classic and Technical presets](./images/presets.png)
+
 ## What it exports
 
 The plugin renders a note with Obsidian's own renderer, so wikilinks, embeds and the output of other plugins appear as they do in reading view. Headings become Word's built-in heading styles, lists keep their numbering, Markdown tables become real tables that span the page, code blocks become shaded boxes, and pictures are embedded at the text width unless the note gives them a size, as in `![[diagram.png|300]]`. A PDF is printed from the same document model with the same preset, so its fonts, spacing, indents, column widths and picture sizes match the Word file.
@@ -11,6 +13,8 @@ Seven presets ship with the plugin, namely Plain, Classic, Report, Academic, Mod
 ## Using it
 
 Run "Z-Exporter: Export current note to Word or PDF…" from the command palette, or choose "Export to Word or PDF…" from a note's file menu. The dialog asks for the format, the preset, the text, heading and monospace fonts, the text alignment, the picture sizing and the destination. Each font field suggests the fonts installed on your computer and falls back to the preset's font when left empty, and the destination defaults to the note's folder but accepts any vault folder or an absolute path outside the vault. The dialog remembers your choices, including a destination picked for a note or for the notes in its folder, and "Export current note with last settings" repeats the last export without asking.
+
+<p align="center"><img src="./images/export-dialog.png" alt="The export dialog with the format, preset, picture, alignment, font and destination choices" width="420"></p>
 
 The plugin runs on desktop only.
 
