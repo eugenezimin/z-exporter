@@ -3,68 +3,79 @@
 
 import { pageSizePoints } from "../compile/css";
 import type { Preset } from "../presets/types";
+import { waitUntil, withTimeout } from "../util/async";
 
 interface WebviewElement extends HTMLElement {
   executeJavaScript(code: string): Promise<unknown>;
   printToPDF(options: Record<string, unknown>): Promise<Uint8Array>;
 }
 
-const LOAD_TIMEOUT_MS = 15000;
+const START_TIMEOUT_MS = 15_000;
+const LOAD_TIMEOUT_MS = 60_000;
+const PRINT_TIMEOUT_MS = 180_000;
 const POINTS_PER_INCH = 72;
 
-function waitFor(target: HTMLElement, event: string, timeoutMs: number, failure: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error(failure)), timeoutMs);
-    target.addEventListener(
-      event,
-      () => {
-        window.clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
+function once(target: HTMLElement, event: string): Promise<void> {
+  return new Promise((resolve) => target.addEventListener(event, () => resolve(), { once: true }));
 }
 
 export async function printHtmlToPdf(html: string, preset: Preset): Promise<Uint8Array> {
   const page = pageSizePoints(preset);
   const [top, right, bottom, left] = preset.page.margins;
   const webview = document.createElement("webview") as WebviewElement;
+  // Chromium stops rendering pages it considers hidden, so the webview stays inside the window,
+  // fully transparent and behind everything, with background throttling switched off.
+  webview.setAttribute("webpreferences", "backgroundThrottling=false");
   webview.setAttribute("src", "about:blank");
   webview.setCssStyles({
     position: "fixed",
-    left: "-100000px",
+    left: "0",
     top: "0",
-    width: `${(page.width * 4) / 3}px`,
-    height: "1000px",
+    width: `${Math.round((page.width * 4) / 3)}px`,
+    height: "600px",
+    opacity: "0",
+    pointerEvents: "none",
+    zIndex: "-1",
   });
+  const started = once(webview, "dom-ready");
   document.body.appendChild(webview);
 
   try {
-    await waitFor(webview, "dom-ready", LOAD_TIMEOUT_MS, "PDF export needs Electron's webview, which didn't start");
-    // Replaces the blank page with ours, then waits until its pictures and fonts are ready.
-    await webview.executeJavaScript(`
-      document.open();
-      document.write(${JSON.stringify(html)});
-      document.close();
-      Promise.all(Array.from(document.images, (img) => img.decode().catch(() => undefined)))
-        .then(() => document.fonts.ready)
-        .then(() => true);
-    `);
-    return await webview.printToPDF({
-      printBackground: true,
-      preferCSSPageSize: true,
-      pageSize: { width: page.width / POINTS_PER_INCH, height: page.height / POINTS_PER_INCH },
-      margins: {
-        top: top / POINTS_PER_INCH,
-        right: right / POINTS_PER_INCH,
-        bottom: bottom / POINTS_PER_INCH,
-        left: left / POINTS_PER_INCH,
-      },
-      displayHeaderFooter: false,
-      generateDocumentOutline: true,
-      generateTaggedPDF: true,
-    });
+    await withTimeout(started, START_TIMEOUT_MS, "PDF export couldn't start Electron's webview");
+
+    // The script returns right after writing the page; readiness is checked by polling below,
+    // because in-page promises such as document.fonts.ready only settle when frames are drawn.
+    await withTimeout(
+      webview.executeJavaScript(`document.open(); document.write(${JSON.stringify(html)}); document.close(); true`),
+      LOAD_TIMEOUT_MS,
+      "PDF export couldn't load the page into the webview",
+    );
+    await waitUntil(
+      async () =>
+        (await webview.executeJavaScript(
+          `document.readyState === "complete" && Array.from(document.images).every((img) => img.complete)`,
+        )) === true,
+      { intervalMs: 100, timeoutMs: LOAD_TIMEOUT_MS, message: "PDF export timed out waiting for the page and its pictures" },
+    );
+
+    return await withTimeout(
+      webview.printToPDF({
+        printBackground: true,
+        preferCSSPageSize: true,
+        pageSize: { width: page.width / POINTS_PER_INCH, height: page.height / POINTS_PER_INCH },
+        margins: {
+          top: top / POINTS_PER_INCH,
+          right: right / POINTS_PER_INCH,
+          bottom: bottom / POINTS_PER_INCH,
+          left: left / POINTS_PER_INCH,
+        },
+        displayHeaderFooter: false,
+        generateDocumentOutline: true,
+        generateTaggedPDF: true,
+      }),
+      PRINT_TIMEOUT_MS,
+      "PDF export timed out while printing",
+    );
   } finally {
     webview.remove();
   }
