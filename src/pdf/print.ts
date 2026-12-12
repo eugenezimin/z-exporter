@@ -1,7 +1,7 @@
 // Prints an HTML page to PDF with the Chromium inside Obsidian, through Electron's <webview>,
 // which renders the page in its own context and exposes printToPDF.
 
-import { pageSizePoints } from "../compile/css";
+import { printPage } from "../compile/css";
 import type { Preset } from "../presets/types";
 import { waitUntil, withTimeout } from "../util/async";
 
@@ -20,8 +20,8 @@ function once(target: HTMLElement, event: string): Promise<void> {
 }
 
 export async function printHtmlToPdf(html: string, preset: Preset): Promise<Uint8Array> {
-  const page = pageSizePoints(preset);
-  const [top, right, bottom, left] = preset.page.margins;
+  const page = printPage(preset);
+  const [top, right, bottom, left] = page.margins;
   const webview = document.createElement("webview") as WebviewElement;
   // Chromium stops rendering pages it considers hidden, so the webview stays inside the window,
   // fully transparent and behind everything, with background throttling switched off.

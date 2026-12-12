@@ -2,7 +2,7 @@
 // same number, so this checks the CSS against the Word styles for every built-in preset.
 
 import { describe, expect, it } from "vitest";
-import { compileCss } from "../src/compile/css";
+import { compileCss, printPage } from "../src/compile/css";
 import { compileStyles } from "../src/compile/word";
 import { BUILTIN_PRESETS } from "../src/presets/builtin";
 
@@ -88,4 +88,28 @@ describe.each(BUILTIN_PRESETS.map((preset) => [preset.name, preset] as const))("
     expect(th["font-weight"]).toBe(header.run!.bold ? "700" : "400");
     expect(th.color).toBe(`#${String(header.run!.color).toLowerCase()}`);
   });
+});
+
+describe("print page", () => {
+  it.each(BUILTIN_PRESETS.map((preset) => [preset.name, preset] as const))(
+    "%s keeps the text column in place and puts the printable edges on whole pixels",
+    (_, preset) => {
+      const page = printPage(preset);
+      const [top, right, bottom, left] = page.margins;
+      const [presetTop, presetRight, presetBottom, presetLeft] = preset.page.margins;
+      const css = parseCss(compileCss(preset));
+      const doc = css.get(".wx-doc")!;
+      // Two points of room on each side, with the text column moved back to the preset's margin.
+      expect(left + points(doc["margin-left"])).toBeCloseTo(presetLeft, 5);
+      expect(right).toBeCloseTo(presetRight - 2, 5);
+      // Top and bottom edges sit on whole CSS pixels, within a pixel of the preset's margins.
+      const px = (value: number) => value / 0.75;
+      expect(Number.isInteger(Math.round(px(top) * 1e6) / 1e6)).toBe(true);
+      expect(Number.isInteger(Math.round(px(page.height - bottom) * 1e6) / 1e6)).toBe(true);
+      expect(Math.abs(top - presetTop)).toBeLessThanOrEqual(0.375);
+      expect(bottom - presetBottom).toBeGreaterThanOrEqual(0);
+      expect(bottom - presetBottom).toBeLessThan(1);
+      expect(css.get("@page")?.margin).toBe(page.margins.map((m) => `${Number(m.toFixed(3))}pt`).join(" "));
+    },
+  );
 });

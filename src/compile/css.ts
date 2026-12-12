@@ -10,8 +10,30 @@ const PAGE_SIZES_PT = {
   Letter: { width: 612, height: 792 },
 } as const;
 
-export function pageSizePoints(preset: Preset): { width: number; height: number } {
-  return PAGE_SIZES_PT[preset.page.size];
+/** One CSS pixel in points. */
+const PX = 0.75;
+/** Room beside the text column for borders that Chromium paints on whole pixels. */
+const SIDE_SLACK = 2;
+
+export interface PrintPage {
+  width: number;
+  height: number;
+  /** Top, right, bottom, left margins of the printed page, in points. */
+  margins: [number, number, number, number];
+}
+
+/**
+ * Page geometry for printing. Chromium clips each page to its printable area but paints borders
+ * on whole pixels, so a border lying on a fractional edge loses part of its width. The printable
+ * area is therefore a little wider than the text column on both sides, and its top and bottom
+ * edges sit on whole pixels; the text column itself keeps the preset's position and width.
+ */
+export function printPage(preset: Preset): PrintPage {
+  const { width, height } = PAGE_SIZES_PT[preset.page.size];
+  const [top, right, bottom, left] = preset.page.margins;
+  const snappedTop = Math.round(top / PX) * PX;
+  const bottomEdge = Math.floor((height - bottom) / PX - 0.25) * PX;
+  return { width, height, margins: [snappedTop, right - SIDE_SLACK, height - bottomEdge, left - SIDE_SLACK] };
 }
 
 const GENERIC_FAMILY: Record<FontRole, string> = { body: "sans-serif", heading: "sans-serif", mono: "monospace" };
@@ -52,8 +74,8 @@ function heading(preset: Preset, level: number, style: HeadingStyle): string {
 
 export function compileCss(preset: Preset): string {
   const { body, lists, inlineCode, link, codeBlock, table } = preset;
-  const page = PAGE_SIZES_PT[preset.page.size];
-  const [top, right, bottom, left] = preset.page.margins;
+  const page = printPage(preset);
+  const [top, right, bottom, left] = page.margins;
   const linkDecoration = link.underline ? "underline" : "none";
   const tableBorder = `${pt(table.borderWidth)} solid ${color(preset, table.border)}`;
 
@@ -63,6 +85,7 @@ export function compileCss(preset: Preset): string {
     rule("html, body", { margin: 0, padding: 0, background: "#ffffff" }),
     // Word applies neither kerning nor ligatures unless asked, so the browser mustn't either.
     rule(".wx-doc", {
+      "margin-left": pt(SIDE_SLACK),
       width: pt(textWidthPoints(preset)),
       "font-family": family(preset, "body"),
       "font-size": pt(body.size),
