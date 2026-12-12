@@ -28,6 +28,19 @@
   padding-inline-end: calc(var(--icon-size, 18px) + var(--size-4-3, 12px));
 }
 
+/* Tighter rows than Obsidian's default keep the dialog short enough to fit without scrolling. */
+.modal.z-exporter-modal .setting-item:not(.setting-item-heading) {
+  padding-block: var(--size-4-2, 8px);
+}
+
+.modal.z-exporter-modal .setting-item-heading {
+  margin-block: var(--size-4-3, 12px) var(--size-4-1, 4px);
+}
+
+.modal.z-exporter-modal .setting-item:not(.setting-item-heading):first-child {
+  padding-top: 0;
+}
+
 .z-exporter-warning:empty {
   display: none;
 }

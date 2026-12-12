@@ -101,7 +101,6 @@ export class ExportModal extends Modal {
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setName("Format")
-      .setDesc("Both formats come out the same, laid out from the same preset.")
       .addDropdown((dropdown) => {
         dropdown.addOption("docx", "Word (.docx)").addOption("pdf", "PDF");
         dropdown.setValue(this.format).onChange((value) => {
@@ -115,7 +114,6 @@ export class ExportModal extends Modal {
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setName("Preset")
-      .setDesc("The look of the document.")
       .addDropdown((dropdown) => {
         for (const preset of BUILTIN_PRESETS) dropdown.addOption(preset.id, preset.name);
         dropdown.setValue(this.presetId).onChange((value) => {
@@ -127,7 +125,7 @@ export class ExportModal extends Modal {
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setName("Pictures")
-      .setDesc("Pictures with a size in the note, such as ![[diagram.png|300]], always keep that size.")
+      .setDesc("A size set in the note always wins.")
       .addDropdown((dropdown) => {
         for (const [value, label] of Object.entries(SIZING_LABELS)) dropdown.addOption(value, label);
         dropdown.setValue(this.imageSizing).onChange((value) => (this.imageSizing = value as ImageSizing));
@@ -136,7 +134,7 @@ export class ExportModal extends Modal {
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setName("Text alignment")
-      .setDesc("Justify body paragraphs and list items. Headings, tables and code stay left-aligned.")
+      .setDesc("Applies to body text and lists.")
       .addDropdown((dropdown) =>
         dropdown
           .addOption("as-is", "As in note")
@@ -145,7 +143,7 @@ export class ExportModal extends Modal {
           .onChange((value) => (this.justify = value === "justify")),
       );
 
-    new Setting(contentEl).setName("Fonts").setDesc("Leave a font empty to use the preset's.").setHeading();
+    new Setting(contentEl).setName("Fonts").setDesc("Empty fields use the preset's fonts.").setHeading();
     for (const field of FONT_FIELDS) {
       new Setting(contentEl).setClass(FIELD_CLASS).setName(field.name).addText((text) => {
         text.setValue(this.fonts[field.role]).onChange((value) => {
@@ -183,7 +181,7 @@ export class ExportModal extends Modal {
     const folderSetting = new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setName("Folder")
-      .setDesc("A vault folder, or an absolute path such as ~/Documents to save outside the vault.")
+      .setDesc("A vault folder or an absolute path.")
       .addText((text) => {
         text.setValue(this.folder).onChange((value) => {
           this.folder = value;
