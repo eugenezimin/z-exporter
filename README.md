@@ -1,6 +1,6 @@
 # Z-Exporter for Obsidian
 
-Z-Exporter is an Obsidian plugin that exports notes to Word (.docx) and PDF with the same look. You pick a preset, fonts and alignment, and both formats are laid out from one shared model, so the Word file stays fully editable and the PDF matches it. The design and the milestones are described in [docs/PLAN.md](docs/PLAN.md).
+Z-Exporter is an Obsidian plugin that exports notes to Word (.docx) and PDF with the same look. You pick a preset, fonts and alignment, and both formats are laid out from one shared model, so the Word file stays fully editable and the PDF matches it.
 
 ## Development
 

@@ -3,5 +3,4 @@ main.js
 *.docx
 .DS_Store
 coverage/
-# The local test vault stays on each developer's machine.
-vault-test/
+docs/PLAN.md
