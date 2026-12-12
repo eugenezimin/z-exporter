@@ -26,6 +26,11 @@ describe("parseFont", () => {
     expect(font.names).toEqual({ family: "Example Sans", subfamily: "Bold", postscriptName: "TestSans-Regular" });
   });
 
+  it("falls back to a strikethrough at about half the x-height when the font gives none", () => {
+    const font = parseFont(sampleFont());
+    expect([font.strikeoutPosition, font.strikeoutSize]).toEqual([260, 50]);
+  });
+
   it("uses the OS/2 typographic metrics when the font asks for them", () => {
     const font = parseFont(sampleFont({ fsSelection: 0x80 }));
     expect([font.ascender, font.descender, font.lineGap]).toEqual([750, -250, 100]);
@@ -76,6 +81,7 @@ describe.skipIf(!existsSync(ARIAL))("parseFont with Arial", () => {
 
   it("reads the family, metrics and Cyrillic glyphs", () => {
     expect(font.names.family).toBe("Arial");
+    expect(font.strikeoutPosition).toBeGreaterThan(400);
     expect(font.unitsPerEm).toBe(2048);
     expect(font.glyphFor("Ж".codePointAt(0)!)).toBeGreaterThan(0);
     // Arial's digits are tabular: every digit has the same advance.

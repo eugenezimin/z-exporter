@@ -37,6 +37,9 @@ export interface SfntFont {
   italicAngle: number;
   underlinePosition: number;
   underlineThickness: number;
+  /** Height of the strikethrough line above the baseline, and its thickness. */
+  strikeoutPosition: number;
+  strikeoutSize: number;
   fixedPitch: boolean;
   /** OS/2 fsType embedding permissions. */
   fsType: number;
@@ -116,6 +119,9 @@ export function parseFont(bytes: Uint8Array, faceIndex = 0): SfntFont {
     italicAngle: post !== undefined ? view.getInt32(post + 4) / 65536 : 0,
     underlinePosition: post !== undefined ? view.getInt16(post + 8) : -Math.round(unitsPerEm * 0.1),
     underlineThickness: post !== undefined ? view.getInt16(post + 10) : Math.round(unitsPerEm * 0.05),
+    // Fonts that leave the strikeout fields empty get a line at about half the x-height.
+    strikeoutPosition: (os2 !== undefined && view.getInt16(os2 + 28)) || Math.round(unitsPerEm * 0.26),
+    strikeoutSize: (os2 !== undefined && view.getInt16(os2 + 26)) || Math.round(unitsPerEm * 0.05),
     fixedPitch: post !== undefined ? view.getUint32(post + 12) !== 0 : false,
     fsType: os2 !== undefined ? view.getUint16(os2 + 8) : 0,
     glyphFor: (codePoint) => cmap.get(codePoint) ?? 0,
