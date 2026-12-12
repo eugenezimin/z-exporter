@@ -41,9 +41,15 @@
   padding-top: 0;
 }
 
-/* Rows under the Fonts and Destination headings sit a step to the right; their fields stay aligned. */
+/* Field rows sit a step to the right of the headings; their fields stay aligned at the right edge. */
 .modal.z-exporter-modal .z-exporter-section-row {
   margin-inline-start: var(--size-4-5, 20px);
+}
+
+/* The hints under the section headings are smaller and fainter than the headings themselves. */
+.modal.z-exporter-modal .setting-item-heading .setting-item-description {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
 }
 
 .z-exporter-warning:empty {

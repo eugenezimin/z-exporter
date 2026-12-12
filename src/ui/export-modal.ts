@@ -36,7 +36,7 @@ export interface ExportChoice {
 
 /** Rows whose fields line up in one column of equal width; see styles.css. */
 const FIELD_CLASS = "z-exporter-field";
-/** Rows under a section heading, indented to show they belong to it. */
+/** Field rows, indented so they sit inside the dialog's sections. */
 const SECTION_ROW_CLASS = "z-exporter-section-row";
 
 const SOURCE_HINTS: Record<DestinationSource, (folder: string) => string> = {
@@ -102,6 +102,7 @@ export class ExportModal extends Modal {
 
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
       .setName("Format")
       .addDropdown((dropdown) => {
         dropdown.addOption("docx", "Word (.docx)").addOption("pdf", "PDF");
@@ -115,6 +116,7 @@ export class ExportModal extends Modal {
 
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
       .setName("Preset")
       .addDropdown((dropdown) => {
         for (const preset of BUILTIN_PRESETS) dropdown.addOption(preset.id, preset.name);
@@ -126,6 +128,7 @@ export class ExportModal extends Modal {
 
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
       .setName("Pictures")
       .setDesc("A size set in the note always wins.")
       .addDropdown((dropdown) => {
@@ -135,6 +138,7 @@ export class ExportModal extends Modal {
 
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
       .setName("Text alignment")
       .setDesc("Applies to body text and lists.")
       .addDropdown((dropdown) =>
