@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFontFaces, type ReadAt } from "../src/fonts/font-file";
+import { buildCollection, sampleFont } from "./helpers/font-builder";
 
 interface NameRecord {
   platform: number;
@@ -62,12 +63,12 @@ const windows = (nameId: number, value: string, language = 0x0409) => ({ platfor
 describe("readFontFaces", () => {
   it("reads the Windows English family name and the fixed-pitch flag", async () => {
     const font = buildFont([windows(1, "Example Mono")], true);
-    expect(await readFontFaces(reader(font))).toEqual([{ family: "Example Mono", monospace: true }]);
+    expect(await readFontFaces(reader(font))).toMatchObject([{ family: "Example Mono", monospace: true }]);
   });
 
   it("prefers the typographic family over the per-weight family", async () => {
     const font = buildFont([windows(1, "Example Sans Semibold"), windows(16, "Example Sans")], false);
-    expect(await readFontFaces(reader(font))).toEqual([{ family: "Example Sans", monospace: false }]);
+    expect(await readFontFaces(reader(font))).toMatchObject([{ family: "Example Sans", monospace: false }]);
   });
 
   it("prefers English over other languages and falls back to Mac Roman names", async () => {
@@ -95,13 +96,36 @@ describe("readFontFaces", () => {
     collection.set(new Uint8Array(header.buffer), 0);
     collection.set(place(regular, 20), 20);
     collection.set(place(other, 20 + regular.length), 20 + regular.length);
-    expect(await readFontFaces(reader(collection))).toEqual([
-      { family: "Menlo", monospace: true },
-      { family: "Helvetica Neue", monospace: false },
+    expect(await readFontFaces(reader(collection))).toMatchObject([
+      { family: "Menlo", monospace: true, index: 0 },
+      { family: "Helvetica Neue", monospace: false, index: 1 },
     ]);
   });
 
   it("rejects files that aren't fonts", async () => {
     await expect(readFontFaces(reader(new TextEncoder().encode("not a font at all")))).rejects.toThrow();
+  });
+
+  it("reads the style name, weight, italic flag and embedding permissions from OS/2", async () => {
+    const font = sampleFont({ family: "Example Sans", subfamily: "Bold Italic", weight: 700, fsSelection: 0x21, fsType: 8 });
+    expect(await readFontFaces(reader(font))).toEqual([
+      { family: "Example Sans", subfamily: "Bold Italic", index: 0, weight: 700, italic: true, monospace: false, fsType: 8 },
+    ]);
+  });
+
+  it("guesses the style from the style name when a font has no OS/2 table", async () => {
+    const font = buildFont([windows(1, "Old Font"), windows(2, "Bold Italic")], false);
+    expect(await readFontFaces(reader(font))).toMatchObject([{ subfamily: "Bold Italic", weight: 700, italic: true }]);
+  });
+
+  it("numbers the faces of a collection", async () => {
+    const collection = buildCollection([
+      { glyphs: [{ advance: 500 }], cmap: new Map(), family: "Pair", subfamily: "Regular" },
+      { glyphs: [{ advance: 500 }], cmap: new Map(), family: "Pair", subfamily: "Bold", weight: 700, fsSelection: 0x20 },
+    ]);
+    expect(await readFontFaces(reader(collection))).toMatchObject([
+      { family: "Pair", subfamily: "Regular", index: 0, weight: 400 },
+      { family: "Pair", subfamily: "Bold", index: 1, weight: 700 },
+    ]);
   });
 });
