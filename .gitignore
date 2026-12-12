@@ -3,3 +3,5 @@ main.js
 *.docx
 .DS_Store
 coverage/
+dev-vault/.obsidian/*
+!dev-vault/.obsidian/community-plugins.json
