@@ -77,9 +77,9 @@ const ARIAL = "/System/Library/Fonts/Supplemental/Arial.ttf";
 const MENLO = "/System/Library/Fonts/Menlo.ttc";
 
 describe.skipIf(!existsSync(ARIAL))("parseFont with Arial", () => {
-  const font = parseFont(new Uint8Array(readFileSync(ARIAL)));
-
+  // Read inside the test: a skipped describe still runs its body while collecting tests.
   it("reads the family, metrics and Cyrillic glyphs", () => {
+    const font = parseFont(new Uint8Array(readFileSync(ARIAL)));
     expect(font.names.family).toBe("Arial");
     expect(font.strikeoutPosition).toBeGreaterThan(400);
     expect(font.unitsPerEm).toBe(2048);
