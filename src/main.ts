@@ -91,7 +91,12 @@ export default class ZExporterPlugin extends Plugin {
     this.exportSettings = { ...this.exportSettings, ...remembered };
     await this.saveData(this.exportSettings);
 
-    const preset = customizePreset(findPreset(choice.presetId), { fonts: choice.fonts, justify: choice.justify });
+    const preset = customizePreset(findPreset(choice.presetId), {
+      fonts: choice.fonts,
+      justify: choice.justify,
+      paperSize: choice.paperSize || undefined,
+      orientation: choice.orientation,
+    });
     const title = `Exporting ${file.basename} to ${FORMAT_LABELS[choice.format]} with ${preset.name}`;
     const notice = new Notice(`${title}…`, 0);
     try {

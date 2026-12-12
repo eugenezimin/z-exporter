@@ -1,5 +1,5 @@
-// The dialog shown before an export: which preset, fonts, alignment and picture sizing to use,
-// and where to save.
+// The dialog shown before an export: which preset, page, fonts, alignment and picture sizing to
+// use, and where to save.
 
 import { FileSystemAdapter, Modal, Setting, type App, type TFile } from "obsidian";
 import { homedir } from "node:os";
@@ -16,7 +16,8 @@ import { destinationExists, noteFolder } from "../export/export-note";
 import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
-import type { FontRole } from "../presets/types";
+import { PAPER_SIZE_IDS, PAPER_SIZES } from "../presets/page";
+import type { FontRole, Orientation, PaperSize } from "../presets/types";
 import type { PdfEngine, ZExporterSettings } from "../settings";
 import { FontSuggest } from "./font-suggest";
 import { FolderSuggest } from "./folder-suggest";
@@ -29,6 +30,9 @@ export interface ExportChoice {
   imageSizing: ImageSizing;
   fonts: Record<FontRole, string>;
   justify: boolean;
+  /** An empty string keeps the preset's paper. */
+  paperSize: PaperSize | "";
+  orientation: Orientation;
   /** The folder and file name as entered, which the plugin remembers. */
   folder: string;
   fileName: string;
@@ -62,6 +66,11 @@ const SIZING_LABELS: Record<ImageSizing, string> = {
   original: "Original size",
 };
 
+const ORIENTATION_LABELS: Record<Orientation, string> = {
+  portrait: "Portrait",
+  landscape: "Landscape",
+};
+
 export function vaultBasePath(app: App): string {
   return app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : "";
 }
@@ -73,11 +82,14 @@ export class ExportModal extends Modal {
   private imageSizing: ImageSizing;
   private fonts: Record<FontRole, string>;
   private justify: boolean;
+  private paperSize: PaperSize | "";
+  private orientation: Orientation;
   private folder: string;
   private fileName: string;
   private warningEl!: HTMLElement;
   private fontWarningEl!: HTMLElement;
   private readonly fontInputs = new Map<FontRole, HTMLInputElement>();
+  private presetPaperOption?: HTMLOptionElement;
 
   constructor(
     app: App,
@@ -93,6 +105,8 @@ export class ExportModal extends Modal {
     this.imageSizing = settings.imageSizing;
     this.fonts = { ...settings.fonts };
     this.justify = settings.justify;
+    this.paperSize = settings.paperSize;
+    this.orientation = settings.orientation;
     this.folder = initial.folder;
     this.fileName = outputFileName(initial.fileName, this.format);
   }
@@ -141,6 +155,7 @@ export class ExportModal extends Modal {
         dropdown.setValue(this.presetId).onChange((value) => {
           this.presetId = value;
           this.showPresetFonts();
+          this.showPresetPaper();
         });
       });
 
@@ -166,6 +181,27 @@ export class ExportModal extends Modal {
           .setValue(this.justify ? "justify" : "as-is")
           .onChange((value) => (this.justify = value === "justify")),
       );
+
+    new Setting(contentEl).setName("Page").setDesc("Margins come from the preset.").setHeading();
+    new Setting(contentEl)
+      .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
+      .setName("Size")
+      .addDropdown((dropdown) => {
+        dropdown.addOption("", "");
+        for (const size of PAPER_SIZE_IDS) dropdown.addOption(size, PAPER_SIZES[size].label);
+        this.presetPaperOption = dropdown.selectEl.options[0];
+        dropdown.setValue(this.paperSize).onChange((value) => (this.paperSize = value as PaperSize | ""));
+      });
+    this.showPresetPaper();
+    new Setting(contentEl)
+      .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
+      .setName("Orientation")
+      .addDropdown((dropdown) => {
+        for (const [value, label] of Object.entries(ORIENTATION_LABELS)) dropdown.addOption(value, label);
+        dropdown.setValue(this.orientation).onChange((value) => (this.orientation = value as Orientation));
+      });
 
     new Setting(contentEl).setName("Fonts").setDesc("Empty fields use the preset's fonts.").setHeading();
     for (const field of FONT_FIELDS) {
@@ -266,6 +302,11 @@ export class ExportModal extends Modal {
     for (const [role, input] of this.fontInputs) input.placeholder = preset.fonts[role];
   }
 
+  /** Names the selected preset's paper in the option that keeps it. */
+  private showPresetPaper(): void {
+    if (this.presetPaperOption) this.presetPaperOption.text = `As in preset (${findPreset(this.presetId).page.size})`;
+  }
+
   /** Warns about chosen fonts this computer doesn't have, which Word would replace. */
   private async refreshFontWarning(): Promise<void> {
     const installed = new Set((await systemFonts()).map((font) => font.name.toLowerCase()));
@@ -297,6 +338,8 @@ export class ExportModal extends Modal {
       imageSizing: this.imageSizing,
       fonts: { ...this.fonts },
       justify: this.justify,
+      paperSize: this.paperSize,
+      orientation: this.orientation,
       folder: this.folder,
       fileName: baseFileName(this.fileName),
       destination: this.destination(),
