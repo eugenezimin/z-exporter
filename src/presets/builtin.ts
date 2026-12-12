@@ -40,6 +40,7 @@ export const PLAIN: Preset = {
     spaceAfter: 10,
   },
   table: {
+    width: "full",
     size: 10,
     lineHeight: 1.35,
     border: "border",

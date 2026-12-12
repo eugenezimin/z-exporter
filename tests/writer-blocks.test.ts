@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { writeDocx } from "../src/docx/writer";
 import type { Block } from "../src/model/types";
 import { PLAIN } from "../src/presets/builtin";
+import type { Preset } from "../src/presets/types";
 
 const PNG = Uint8Array.from(
   atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="),
@@ -10,8 +11,8 @@ const PNG = Uint8Array.from(
 );
 const text = (value: string, marks = {}) => ({ kind: "text" as const, text: value, marks });
 
-async function bodyOf(blocks: Block[]) {
-  const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks }, PLAIN));
+async function bodyOf(blocks: Block[], preset: Preset = PLAIN) {
+  const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks }, preset));
   const xml = (await zip.file("word/document.xml")!.async("string")).replace(/^.*<w:body>|<w:sectPr.*$/gs, "");
   return { xml, zip };
 }
@@ -41,9 +42,9 @@ describe("tables", () => {
     rows: [[{ content: [text("a")] }, { content: [text("1")] }], [{ content: [text("b")] }]],
   };
 
-  it("use the rendered column widths and repeat the header row", async () => {
+  it("stretch to the text width keeping the rendered proportions, and repeat the header row", async () => {
     const { xml } = await bodyOf([table]);
-    expect(xml).toContain('<w:gridCol w:w="2000"/><w:gridCol w:w="4000"/>');
+    expect(xml).toContain('<w:gridCol w:w="3009"/><w:gridCol w:w="6017"/>');
     expect(xml).toMatch(/<w:trPr><w:tblHeader\/><\/w:trPr>/);
     expect(xml).toMatch(/<w:tblLayout w:type="fixed"\/>/);
   });
@@ -60,6 +61,12 @@ describe("tables", () => {
     const { xml } = await bodyOf([table]);
     const rows = xml.match(/<w:tr>.*?<\/w:tr>/gs) ?? [];
     expect(rows.map((row) => row.match(/<w:tc>/g)?.length)).toEqual([2, 2, 2]);
+  });
+
+  it("keep the rendered widths when the preset sizes tables to their content", async () => {
+    const preset = { ...PLAIN, table: { ...PLAIN.table, width: "content" as const } };
+    const { xml } = await bodyOf([table], preset);
+    expect(xml).toContain('<w:gridCol w:w="2000"/><w:gridCol w:w="4000"/>');
   });
 
   it("scale measured widths down to the text width", async () => {

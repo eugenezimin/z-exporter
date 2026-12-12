@@ -228,13 +228,17 @@ class Writer {
     return [result, new Paragraph(spacerParagraph(table.spaceAfter))];
   }
 
-  /** Rendered widths when the layout gave them, scaled down to fit; otherwise equal columns. */
+  /**
+   * Keeps the proportions of the rendered columns, or makes them equal when the layout gave none.
+   * Full-width tables stretch to the available width; others only shrink when they're too wide.
+   */
   private columnWidths(block: ModelTable, available: number): number[] {
     const count = Math.max(block.header.length, ...block.rows.map((cells) => cells.length), 1);
     const measured = block.columnWidths.length === count ? block.columnWidths : [];
     if (measured.length === 0) return Array.from({ length: count }, () => available / count);
     const total = measured.reduce((sum, width) => sum + width, 0);
-    return total > available ? measured.map((width) => (width * available) / total) : measured;
+    const stretch = this.preset.table.width === "full" || total > available;
+    return stretch ? measured.map((width) => (width * available) / total) : measured;
   }
 
   private tableCell(

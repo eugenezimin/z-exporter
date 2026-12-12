@@ -70,6 +70,8 @@ export interface Preset {
     spaceAfter: number;
   };
   table: {
+    /** "full" stretches every table across the text width, as Obsidian's reading view does. */
+    width: "full" | "content";
     size: number;
     lineHeight: number;
     border: ColorRef;
