@@ -93,7 +93,7 @@ export class ExportModal extends Modal {
   }
 
   override onOpen(): void {
-    this.setTitle(`Export “${this.file.basename}”`);
+    this.titleEl.setText(`Export “${this.file.basename}”`);
     this.modalEl.addClass("z-exporter-modal");
     const { contentEl } = this;
     let fileNameInput: HTMLInputElement | undefined;
