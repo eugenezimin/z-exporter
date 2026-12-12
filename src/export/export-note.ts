@@ -27,7 +27,7 @@ export async function exportNote(app: App, file: TFile, preset: Preset): Promise
     rendered.dispose();
   }
 
-  const missingImages = await loadImages(app, blocks);
+  const missingImages = await loadImages(app, blocks, textWidthPoints(preset));
   const data = await writeDocx({ title: file.basename, blocks }, preset, { measureText: canvasMeasurer() });
   return { file: await save(app, outputPath(file), data), missingImages };
 }

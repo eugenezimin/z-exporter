@@ -9,13 +9,16 @@ const PX_TO_PT = 0.75;
 /** Vector and unusual formats are rasterized at twice their rendered size so they stay sharp in print. */
 const RASTER_SCALE = 2;
 
-/** Loads every picture and returns the sources that could not be loaded. */
-export async function loadImages(app: App, blocks: Block[]): Promise<string[]> {
+/**
+ * Loads every picture and returns the sources that could not be loaded. Converted pictures are
+ * rasterized at least `minWidth` points wide, so stretching them to the page keeps them sharp.
+ */
+export async function loadImages(app: App, blocks: Block[], minWidth: number): Promise<string[]> {
   const failed: string[] = [];
   await Promise.all(
     collectImages(blocks).map(async (image) => {
       try {
-        await loadImage(app, image);
+        await loadImage(app, image, minWidth);
       } catch (error) {
         console.warn("Word export could not load a picture", image.src, error);
         failed.push(image.src);
@@ -25,7 +28,7 @@ export async function loadImages(app: App, blocks: Block[]): Promise<string[]> {
   return failed;
 }
 
-async function loadImage(app: App, image: Image): Promise<void> {
+async function loadImage(app: App, image: Image, minWidth: number): Promise<void> {
   const bytes = await readBytes(app, image.src);
   const type = sniffImageType(bytes);
   const blob = new Blob([bytes], { type: mimeOf(bytes, type) });
@@ -38,7 +41,7 @@ async function loadImage(app: App, image: Image): Promise<void> {
   }
   bitmap?.close();
 
-  image.data = type ? { type, bytes } : { type: "png", bytes: await rasterize(blob, image) };
+  image.data = type ? { type, bytes } : { type: "png", bytes: await rasterize(blob, image, minWidth) };
 }
 
 async function readBytes(app: App, src: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -70,11 +73,12 @@ async function decodeElement(blob: Blob): Promise<HTMLImageElement> {
   }
 }
 
-async function rasterize(blob: Blob, image: Image): Promise<Uint8Array<ArrayBuffer>> {
+async function rasterize(blob: Blob, image: Image, minWidth: number): Promise<Uint8Array<ArrayBuffer>> {
   const source = await decodeElement(blob);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round((image.width / PX_TO_PT) * RASTER_SCALE));
-  canvas.height = Math.max(1, Math.round((image.height / PX_TO_PT) * RASTER_SCALE));
+  const width = Math.max(image.width, minWidth);
+  canvas.width = Math.max(1, Math.round((width / PX_TO_PT) * RASTER_SCALE));
+  canvas.height = Math.max(1, Math.round(((width * image.height) / image.width / PX_TO_PT) * RASTER_SCALE));
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas 2D context is unavailable");
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
