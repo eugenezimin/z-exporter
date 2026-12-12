@@ -223,7 +223,63 @@ export const ACADEMIC: Preset = {
   image: { align: "center" },
 };
 
-export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT, ACADEMIC];
+// A clean, friendly look: Tahoma text, Verdana headings and a teal palette.
+export const MODERN: Preset = {
+  id: "modern",
+  name: "Modern",
+  page: { size: "A4", margins: [68, 68, 68, 68] },
+  fonts: { body: "Tahoma", heading: "Verdana", mono: "Courier New" },
+  colors: {
+    text: "#1f2933",
+    heading: "#0f5e57",
+    accent: "#0d8a7f",
+    muted: "#5f6b76",
+    codeBackground: "#e8f3f1",
+    blockBackground: "#f1f8f7",
+    tableHeader: "#dff0ec",
+    border: "#b5d6cf",
+    highlight: "#fdf0a6",
+  },
+  body: { align: "left", size: 10.5, lineHeight: 1.5, spaceBefore: 0, spaceAfter: 8 },
+  headings: {
+    h1: { size: 20, bold: true, color: "heading", lineHeight: 1.25, spaceBefore: 20, spaceAfter: 10 },
+    h2: { size: 15, bold: true, color: "heading", lineHeight: 1.3, spaceBefore: 18, spaceAfter: 8 },
+    h3: { size: 12.5, bold: true, color: "accent", lineHeight: 1.3, spaceBefore: 14, spaceAfter: 6 },
+    h4: { size: 11, bold: true, color: "heading", lineHeight: 1.35, spaceBefore: 12, spaceAfter: 4 },
+    h5: { size: 10.5, bold: true, color: "accent", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
+    h6: { size: 10.5, bold: false, italic: true, color: "muted", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
+  },
+  lists: { indent: 18, hanging: 14, gap: 5, bullets: ["–", "•", "·"], itemSpacing: 3 },
+  inlineCode: { size: 9.5, color: "heading", background: "codeBackground" },
+  link: { color: "accent", underline: false },
+  highlight: { background: "highlight" },
+  codeBlock: {
+    size: 9,
+    lineHeight: 1.45,
+    color: "text",
+    background: "blockBackground",
+    border: "border",
+    borderWidth: 0.5,
+    padding: [8, 10],
+    spaceAfter: 10,
+  },
+  table: {
+    width: "full",
+    size: 9.5,
+    lineHeight: 1.35,
+    border: "border",
+    borderWidth: 0.5,
+    headerBackground: "tableHeader",
+    headerColor: "heading",
+    headerBold: true,
+    cellPadding: [4, 6],
+    spaceAfter: 10,
+  },
+  rule: { color: "accent", width: 1.25, spaceBefore: 12, spaceAfter: 12 },
+  image: { align: "center" },
+};
+
+export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT, ACADEMIC, MODERN];
 
 /** The preset with this id, or Plain when it no longer exists. */
 export function findPreset(id: string | undefined): Preset {
