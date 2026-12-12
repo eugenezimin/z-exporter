@@ -1,0 +1,61 @@
+// A preset describes the look of an exported document. Every length is in points and
+// every property is something Word can render, so the preview and the .docx can agree.
+
+/** A hex color such as "#1f2328", or the name of an entry in `Preset.colors`. */
+export type ColorRef = string;
+
+export type FontRole = "body" | "heading" | "mono";
+
+export interface HeadingStyle {
+  size: number;
+  bold: boolean;
+  italic?: boolean;
+  color?: ColorRef;
+  font?: FontRole;
+  /** Multiple of the font size; defaults to the body line height. */
+  lineHeight?: number;
+  spaceBefore: number;
+  spaceAfter: number;
+}
+
+export interface Preset {
+  id: string;
+  name: string;
+  page: {
+    size: "A4" | "Letter";
+    /** Top, right, bottom, left. */
+    margins: [number, number, number, number];
+  };
+  fonts: Record<FontRole, string>;
+  colors: { text: string } & Record<string, string>;
+  body: {
+    size: number;
+    /** Multiple of the font size, rendered in Word as exact line spacing. */
+    lineHeight: number;
+    spaceBefore: number;
+    spaceAfter: number;
+  };
+  headings: Record<"h1" | "h2" | "h3" | "h4" | "h5" | "h6", HeadingStyle>;
+  lists: {
+    /** Indent added per nesting level. */
+    indent: number;
+    /** Distance from the bullet to the item text. */
+    hanging: number;
+    /** Bullet glyphs by nesting level, repeating when nesting goes deeper. */
+    bullets: string[];
+    /** Space after each list item, used instead of the body paragraph spacing. */
+    itemSpacing: number;
+  };
+  inlineCode: {
+    size: number;
+    color: ColorRef;
+    background: ColorRef;
+  };
+  link: {
+    color: ColorRef;
+    underline: boolean;
+  };
+  highlight: {
+    background: ColorRef;
+  };
+}
