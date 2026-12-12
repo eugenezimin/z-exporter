@@ -61,6 +61,8 @@ class Writer {
         ];
       case "list":
         return this.list(block, list);
+      default:
+        return [];
     }
   }
 
@@ -112,6 +114,7 @@ class Writer {
 
   private run(inline: Inline): TextRun {
     if (inline.kind === "break") return new TextRun({ break: 1 });
+    if (inline.kind === "image") return new TextRun({ text: "" });
     return new TextRun({ text: inline.text, ...this.runFormatting(inline) });
   }
 

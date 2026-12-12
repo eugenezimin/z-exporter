@@ -138,6 +138,10 @@ export function trimInlines(inlines: Inline[]): Inline[] {
       out.push(inline);
       continue;
     }
+    if (inline.kind === "image") {
+      out.push(inline);
+      continue;
+    }
     let text = inline.text;
     const previous = out.at(-1);
     const atLineStart = previous === undefined || previous.kind === "break";

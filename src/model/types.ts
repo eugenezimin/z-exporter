@@ -23,7 +23,24 @@ export interface LineBreak {
   kind: "break";
 }
 
-export type Inline = TextRun | LineBreak;
+export interface Image {
+  kind: "image";
+  /** URL the rendered <img> loaded, used later to fetch the bytes. */
+  src: string;
+  alt: string;
+  /** Rendered size in points, so the picture keeps the size it had in the render. */
+  width: number;
+  height: number;
+  /** Filled in by the image loader before writing. */
+  data?: ImageData;
+}
+
+export interface ImageData {
+  type: "png" | "jpg" | "gif" | "bmp";
+  bytes: Uint8Array;
+}
+
+export type Inline = TextRun | LineBreak | Image;
 
 export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -51,7 +68,34 @@ export interface List {
   items: ListItem[];
 }
 
-export type Block = Heading | Paragraph | List;
+export interface CodeBlock {
+  kind: "code";
+  language: string;
+  /** Source lines with their whitespace kept exactly. */
+  lines: string[];
+}
+
+export interface ThematicBreak {
+  kind: "rule";
+}
+
+export type CellAlignment = "left" | "center" | "right";
+
+export interface TableCell {
+  content: Inline[];
+}
+
+export interface Table {
+  kind: "table";
+  /** Alignment per column, undefined where the Markdown left it unset. */
+  align: (CellAlignment | undefined)[];
+  /** Rendered column widths in points; empty when the renderer gave no layout. */
+  columnWidths: number[];
+  header: TableCell[];
+  rows: TableCell[][];
+}
+
+export type Block = Heading | Paragraph | List | CodeBlock | ThematicBreak | Table;
 
 export interface DocumentModel {
   title: string;
