@@ -1,13 +1,17 @@
 // Applies the export dialog's choices on top of a preset, so the compilers and the writer only
 // ever see one finished preset.
 
-import type { FontRole, Preset } from "./types";
+import type { FontRole, Orientation, PaperSize, Preset } from "./types";
 
 export interface PresetCustomization {
   /** Fonts to use instead of the preset's; empty or missing roles keep the preset font. */
   fonts?: Partial<Record<FontRole, string>>;
   /** Justify body text instead of leaving it as the note has it. */
   justify?: boolean;
+  /** Paper to use instead of the preset's. */
+  paperSize?: PaperSize;
+  /** Turns the page; the preset's margins stay with the top, right, bottom and left of the turned page. */
+  orientation?: Orientation;
 }
 
 export function customizePreset(preset: Preset, customization: PresetCustomization): Preset {
@@ -19,6 +23,11 @@ export function customizePreset(preset: Preset, customization: PresetCustomizati
   return {
     ...preset,
     fonts,
+    page: {
+      ...preset.page,
+      size: customization.paperSize ?? preset.page.size,
+      orientation: customization.orientation ?? preset.page.orientation,
+    },
     body: { ...preset.body, align: customization.justify ? "justify" : preset.body.align },
   };
 }

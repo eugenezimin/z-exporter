@@ -13,9 +13,19 @@ describe("customizePreset", () => {
     expect(customizePreset(PLAIN, {}).body.align).toBe("left");
   });
 
+  it("puts the page on other paper and turns it on request, keeping the preset margins", () => {
+    expect(customizePreset(PLAIN, { paperSize: "Letter", orientation: "landscape" }).page).toEqual({
+      size: "Letter",
+      orientation: "landscape",
+      margins: PLAIN.page.margins,
+    });
+    expect(customizePreset(PLAIN, {}).page).toMatchObject({ size: "A4", orientation: undefined });
+  });
+
   it("leaves the original preset untouched", () => {
-    customizePreset(PLAIN, { fonts: { body: "Georgia" }, justify: true });
+    customizePreset(PLAIN, { fonts: { body: "Georgia" }, justify: true, paperSize: "A3", orientation: "landscape" });
     expect(PLAIN.fonts.body).toBe("Arial");
     expect(PLAIN.body.align).toBe("left");
+    expect(PLAIN.page).toEqual({ size: "A4", margins: [72, 72, 72, 72] });
   });
 });
