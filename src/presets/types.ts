@@ -6,6 +6,11 @@ export type ColorRef = string;
 
 export type FontRole = "body" | "heading" | "mono";
 
+/** Paper sizes Word offers by name; their dimensions are in presets/page.ts. */
+export type PaperSize = "A3" | "A4" | "A5" | "B5" | "Letter" | "Legal" | "Tabloid" | "Executive";
+
+export type Orientation = "portrait" | "landscape";
+
 export interface HeadingStyle {
   size: number;
   bold: boolean;
@@ -22,8 +27,10 @@ export interface Preset {
   id: string;
   name: string;
   page: {
-    size: "A4" | "Letter";
-    /** Top, right, bottom, left. */
+    size: PaperSize;
+    /** Defaults to portrait. */
+    orientation?: Orientation;
+    /** Top, right, bottom, left, as seen on the page the way it is turned. */
     margins: [number, number, number, number];
   };
   fonts: Record<FontRole, string>;

@@ -3,12 +3,7 @@
 
 import { resolveColor } from "../presets/colors";
 import type { FontRole, HeadingStyle, Preset } from "../presets/types";
-import { textWidthPoints } from "./word";
-
-const PAGE_SIZES_PT = {
-  A4: { width: 595.3, height: 841.9 },
-  Letter: { width: 612, height: 792 },
-} as const;
+import { pageSizePoints, textWidthPoints } from "./word";
 
 /** One CSS pixel in points. */
 const PX = 0.75;
@@ -29,7 +24,7 @@ export interface PrintPage {
  * edges sit on whole pixels; the text column itself keeps the preset's position and width.
  */
 export function printPage(preset: Preset): PrintPage {
-  const { width, height } = PAGE_SIZES_PT[preset.page.size];
+  const { width, height } = pageSizePoints(preset);
   const [top, right, bottom, left] = preset.page.margins;
   const snappedTop = Math.round(top / PX) * PX;
   const bottomEdge = Math.floor((height - bottom) / PX - 0.25) * PX;

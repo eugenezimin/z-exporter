@@ -6,6 +6,7 @@ import {
   BorderStyle,
   LevelFormat,
   LineRuleType,
+  PageOrientation,
   ShadingType,
   type IBorderOptions,
   type ILevelsOptions,
@@ -15,6 +16,7 @@ import {
   type IStylesOptions,
 } from "docx";
 import { resolveColor } from "../presets/colors";
+import { PAPER_SIZES, pageTwips } from "../presets/page";
 import type { ListGeometry } from "../layout/lists";
 import type { ColorRef, HeadingStyle, Preset } from "../presets/types";
 
@@ -25,11 +27,6 @@ export const STYLE_IDS = {
   codeBlock: "CodeBlock",
   tableText: "TableText",
   tableHeader: "TableHeader",
-} as const;
-
-const PAGE_SIZES = {
-  A4: { width: 11906, height: 16838 },
-  Letter: { width: 12240, height: 15840 },
 } as const;
 
 /** Word supports nine list levels. */
@@ -191,24 +188,27 @@ export function listLevels(preset: Preset, ordered: boolean, start: number, geom
 
 export function compilePage(preset: Preset): ISectionPropertiesOptions {
   const [top, right, bottom, left] = preset.page.margins;
+  const { width, height } = PAPER_SIZES[preset.page.size];
+  const landscape = preset.page.orientation === "landscape";
   return {
     page: {
-      size: PAGE_SIZES[preset.page.size],
+      // Word takes the portrait size and turns it itself when the page is landscape.
+      size: { width, height, orientation: landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
       margin: { top: twips(top), right: twips(right), bottom: twips(bottom), left: twips(left) },
     },
   };
 }
 
-/** The page size Word uses, in points. */
+/** The page size Word uses, turned the way the page is, in points. */
 export function pageSizePoints(preset: Preset): { width: number; height: number } {
-  const size = PAGE_SIZES[preset.page.size];
+  const size = pageTwips(preset.page);
   return { width: size.width / 20, height: size.height / 20 };
 }
 
 /** Width available to text, in points, which the preview column also uses. */
 export function textWidthPoints(preset: Preset): number {
   const [, right, , left] = preset.page.margins;
-  return PAGE_SIZES[preset.page.size].width / 20 - left - right;
+  return pageSizePoints(preset).width - left - right;
 }
 
 /** A single line border; Word measures border widths in eighths of a point. */

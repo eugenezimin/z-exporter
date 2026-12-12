@@ -33,6 +33,12 @@ describe("layoutDocument", () => {
     expect(lines(result.pages[0]!.items)[0]).toMatchObject({ x: 72, y: 72 });
   });
 
+  it("lays out a landscape page with the text as wide as the turned page allows", () => {
+    const preset = { ...PLAIN, page: { ...PLAIN.page, orientation: "landscape" as const } };
+    const result = layoutDocument({ title: "t", blocks: [paragraph("Hello")] } as DocumentModel, preset, fonts, { imageSizing: "full" });
+    expect([result.width, result.height]).toEqual([841.9, 595.3]);
+  });
+
   it("drops a heading's space before at the top of the page and adds its space after", () => {
     const [heading, body] = lines(layout([{ kind: "heading", level: 1, content: [text("Title")] }, paragraph("Body")]).pages[0]!.items);
     expect(heading!.y).toBe(72);

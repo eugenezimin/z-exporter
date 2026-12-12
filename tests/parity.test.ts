@@ -112,4 +112,10 @@ describe("print page", () => {
       expect(css.get("@page")?.margin).toBe(page.margins.map((m) => `${Number(m.toFixed(3))}pt`).join(" "));
     },
   );
+
+  it("prints a landscape page wider than it is tall", () => {
+    const preset = { ...BUILTIN_PRESETS[0]!, page: { ...BUILTIN_PRESETS[0]!.page, orientation: "landscape" as const } };
+    expect(printPage(preset)).toMatchObject({ width: 841.9, height: 595.3 });
+    expect(parseCss(compileCss(preset)).get("@page")?.size).toBe("841.9pt 595.3pt");
+  });
 });

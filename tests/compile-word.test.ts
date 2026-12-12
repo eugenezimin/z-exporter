@@ -8,6 +8,7 @@ import {
   exactLine,
   halfPoints,
   listLevels,
+  pageSizePoints,
   ruleParagraph,
   spacerParagraph,
   textWidthPoints,
@@ -15,6 +16,7 @@ import {
 } from "../src/compile/word";
 import { listGeometry, listMarkers, listTextStart } from "../src/layout/lists";
 import { PLAIN } from "../src/presets/builtin";
+import type { Preset } from "../src/presets/types";
 
 describe("unit conversion", () => {
   it("converts points to twips and half-points", () => {
@@ -100,11 +102,22 @@ describe("list numbering", () => {
 });
 
 describe("page geometry", () => {
+  const landscape: Preset = { ...PLAIN, page: { size: "Letter", orientation: "landscape", margins: [72, 54, 72, 54] } };
+
   it("uses A4 with the preset margins", () => {
     expect(compilePage(PLAIN).page).toEqual({
-      size: { width: 11906, height: 16838 },
+      size: { width: 11906, height: 16838, orientation: "portrait" },
       margin: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
     });
+  });
+
+  it("gives Word the portrait paper and lets it turn the page for landscape", () => {
+    expect(compilePage(landscape).page?.size).toEqual({ width: 12240, height: 15840, orientation: "landscape" });
+  });
+
+  it("measures the page and the text width the way the page is turned", () => {
+    expect(pageSizePoints(landscape)).toEqual({ width: 792, height: 612 });
+    expect(textWidthPoints(landscape)).toBe(792 - 108);
   });
 
   it("reports the text width in points", () => {
