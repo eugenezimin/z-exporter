@@ -1,21 +1,31 @@
 /*
- * Every dropdown and text field of the export dialog shares one width and one left edge. Each
- * field row reserves room after its field for an icon button, which the Folder row uses for
- * Browse, so the fields still line up whether or not a row has one.
+ * Every dropdown and text field of the export dialog shares one width and ends at the dialog's
+ * right edge. The Folder row's Browse icon sits inside the end of its field, so that field keeps
+ * the same width as the others.
  */
 .z-exporter-modal {
-  --z-exporter-field-width: 17em;
-  --z-exporter-field-trailing: calc(var(--icon-size, 18px) + var(--size-4-3, 12px) * 2);
+  --z-exporter-field-width: 18em;
 }
 
 .z-exporter-modal .z-exporter-field > .setting-item-control {
-  flex: 0 0 calc(var(--z-exporter-field-width) + var(--z-exporter-field-trailing));
-  justify-content: flex-start;
+  flex: 0 0 var(--z-exporter-field-width);
+  position: relative;
 }
 
 .z-exporter-modal .z-exporter-field > .setting-item-control :is(input[type="text"], select) {
-  width: var(--z-exporter-field-width);
+  width: 100%;
   max-width: none;
+}
+
+.z-exporter-modal .z-exporter-field > .setting-item-control .extra-setting-button {
+  position: absolute;
+  inset-inline-end: var(--size-2-2, 4px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.z-exporter-modal .z-exporter-field > .setting-item-control:has(.extra-setting-button) input[type="text"] {
+  padding-inline-end: calc(var(--icon-size, 18px) + var(--size-4-3, 12px));
 }
 
 .z-exporter-warning:empty {
