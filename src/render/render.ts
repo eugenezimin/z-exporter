@@ -7,6 +7,8 @@ import { Component, MarkdownRenderer, type App } from "obsidian";
 const QUIET_MS = 250;
 /** Upper bound for asynchronous post-processors such as diagram renderers. */
 const MAX_WAIT_MS = 5000;
+/** Upper bound for pictures to finish loading, after which they're measured as they are. */
+const IMAGE_WAIT_MS = 10000;
 
 export interface RenderedNote {
   root: HTMLElement;
@@ -41,6 +43,7 @@ export async function renderNote(
   try {
     await MarkdownRenderer.render(app, markdown, root, sourcePath, component);
     await settle(root);
+    await imagesLoaded(root);
     return { root, dispose };
   } catch (error) {
     dispose();
@@ -66,4 +69,23 @@ function settle(root: HTMLElement): Promise<void> {
       resolve();
     }
   });
+}
+
+/**
+ * Waits until every picture has loaded or failed, so the walker can measure its rendered size.
+ * Lazy loading would never start in a hidden container, so pictures are switched to eager first.
+ */
+async function imagesLoaded(root: HTMLElement): Promise<void> {
+  const pending = Array.from(root.querySelectorAll("img"))
+    .map((img) => {
+      img.loading = "eager";
+      if (img.complete) return undefined;
+      return new Promise<void>((resolve) => {
+        img.addEventListener("load", () => resolve(), { once: true });
+        img.addEventListener("error", () => resolve(), { once: true });
+      });
+    })
+    .filter((promise) => promise !== undefined);
+  if (pending.length === 0) return;
+  await Promise.race([Promise.all(pending), new Promise((resolve) => window.setTimeout(resolve, IMAGE_WAIT_MS))]);
 }
