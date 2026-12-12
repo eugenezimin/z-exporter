@@ -31,8 +31,9 @@ export default class WordExportPlugin extends Plugin {
   private async export(file: TFile): Promise<void> {
     const notice = new Notice(`Exporting ${file.basename} to Word…`, 0);
     try {
-      const output = await exportNote(this.app, file, PLAIN);
-      notice.setMessage(`Saved ${output.path}`);
+      const { file: output, missingImages } = await exportNote(this.app, file, PLAIN);
+      const skipped = missingImages.length > 0 ? ` (${missingImages.length} picture(s) could not be loaded)` : "";
+      notice.setMessage(`Saved ${output.path}${skipped}`);
     } catch (error) {
       console.error("Word export failed", error);
       notice.setMessage(`Word export failed: ${error instanceof Error ? error.message : String(error)}`);

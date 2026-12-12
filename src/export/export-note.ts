@@ -5,9 +5,16 @@ import { textWidthPoints } from "../compile/word";
 import { writeDocx } from "../docx/writer";
 import type { Preset } from "../presets/types";
 import { renderNote } from "../render/render";
+import { loadImages } from "./load-images";
 import { walkBlocks } from "../walk/walker";
 
-export async function exportNote(app: App, file: TFile, preset: Preset): Promise<TFile> {
+export interface ExportResult {
+  file: TFile;
+  /** Sources of pictures that could not be loaded and were left out. */
+  missingImages: string[];
+}
+
+export async function exportNote(app: App, file: TFile, preset: Preset): Promise<ExportResult> {
   const content = await app.vault.cachedRead(file);
   const markdown = content.slice(getFrontMatterInfo(content).contentStart);
 
@@ -19,8 +26,9 @@ export async function exportNote(app: App, file: TFile, preset: Preset): Promise
     rendered.dispose();
   }
 
+  const missingImages = await loadImages(app, blocks);
   const data = await writeDocx({ title: file.basename, blocks }, preset);
-  return save(app, outputPath(file), data);
+  return { file: await save(app, outputPath(file), data), missingImages };
 }
 
 function outputPath(file: TFile): string {
