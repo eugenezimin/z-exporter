@@ -6,7 +6,7 @@ describe("loadSettings", () => {
     expect(loadSettings(null)).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("fills in settings that older versions didn't save", () => {
+  it("fills in settings missing from the saved data", () => {
     expect(loadSettings({ presetId: "classic", imageSizing: "original" })).toEqual({
       format: "docx",
       presetId: "classic",

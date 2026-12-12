@@ -61,7 +61,7 @@ describe("rememberDestination", () => {
     expect(remember("Projects", "Report v.2.docx", memory)).toEqual(emptyDestinations());
   });
 
-  it("recalls names saved with an extension by older versions without it", () => {
+  it("recalls file names without an export extension", () => {
     const memory = { notes: { [note]: { folder: "Exports", fileName: "Old.docx" } }, folders: {} };
     expect(recallDestination(memory, note, source, basename).fileName).toBe("Old");
   });

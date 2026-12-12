@@ -25,7 +25,7 @@ export const DEFAULT_SETTINGS: ZExporterSettings = {
   destinations: emptyDestinations(),
 };
 
-/** Fills in anything an older saved version of the settings lacks. */
+/** Fills in settings missing from the saved data. */
 export function loadSettings(saved: Partial<ZExporterSettings> | null): ZExporterSettings {
   return {
     ...DEFAULT_SETTINGS,
