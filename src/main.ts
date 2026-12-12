@@ -1,7 +1,8 @@
-import { Notice, Plugin, TFile } from "obsidian";
+import { Notice, Plugin, TFile, type TAbstractFile } from "obsidian";
 import { homedir } from "node:os";
 import { resolveDestination } from "./export/destination";
 import { exportNote, noteFolder } from "./export/export-note";
+import { forgetRemembered, recallDestination, rememberDestination, renameRemembered } from "./export/remembered";
 import { findPreset } from "./presets/builtin";
 import { customizePreset } from "./presets/customize";
 import { DEFAULT_SETTINGS, loadSettings, type WordExportSettings } from "./settings";
@@ -35,6 +36,18 @@ export default class WordExportPlugin extends Plugin {
       },
     });
 
+    // Remembered destinations follow notes and folders when they move, and go when they're deleted.
+    this.registerEvent(
+      this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
+        void this.updateDestinations((memory) => renameRemembered(memory, oldPath, file.path));
+      }),
+    );
+    this.registerEvent(
+      this.app.vault.on("delete", (file: TAbstractFile) => {
+        void this.updateDestinations((memory) => forgetRemembered(memory, file.path));
+      }),
+    );
+
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (!isMarkdown(file)) return;
@@ -48,19 +61,34 @@ export default class WordExportPlugin extends Plugin {
     );
   }
 
-  private openDialog(file: TFile): void {
-    new ExportModal(this.app, file, this.exportSettings, (choice) => void this.export(file, choice)).open();
+  private async updateDestinations(
+    change: (memory: WordExportSettings["destinations"]) => WordExportSettings["destinations"],
+  ): Promise<void> {
+    const destinations = change(this.exportSettings.destinations);
+    // Rename and delete events fire for every file, so only write when something changed.
+    if (JSON.stringify(destinations) === JSON.stringify(this.exportSettings.destinations)) return;
+    this.exportSettings = { ...this.exportSettings, destinations };
+    await this.saveData(this.exportSettings);
   }
 
-  /** Exports next to the note with the preset and picture sizing used last time. */
+  private recall(file: TFile) {
+    return recallDestination(this.exportSettings.destinations, file.path, noteFolder(file), file.basename);
+  }
+
+  private openDialog(file: TFile): void {
+    new ExportModal(this.app, file, this.exportSettings, this.recall(file), (choice) => void this.export(file, choice)).open();
+  }
+
+  /** Exports with the choices used last time, to the destination remembered for this note or folder. */
   private async quickExport(file: TFile): Promise<void> {
-    const destination = resolveDestination(noteFolder(file), file.basename, vaultBasePath(this.app), homedir());
-    await this.export(file, { ...this.exportSettings, destination });
+    const { folder, fileName } = this.recall(file);
+    const destination = resolveDestination(folder, fileName, vaultBasePath(this.app), homedir());
+    await this.export(file, { ...this.exportSettings, folder, fileName, destination });
   }
 
   private async export(file: TFile, choice: ExportChoice): Promise<void> {
-    const { destination, ...remembered } = choice;
-    this.exportSettings = remembered;
+    const { destination, folder, fileName, ...remembered } = choice;
+    this.exportSettings = { ...this.exportSettings, ...remembered };
     await this.saveData(this.exportSettings);
 
     const preset = customizePreset(findPreset(choice.presetId), { fonts: choice.fonts, justify: choice.justify });
@@ -73,6 +101,9 @@ export default class WordExportPlugin extends Plugin {
       });
       const skipped = missingImages.length > 0 ? ` (${missingImages.length} picture(s) could not be loaded)` : "";
       notice.setMessage(`Saved ${path}${skipped}`);
+      await this.updateDestinations((memory) =>
+        rememberDestination(memory, file.path, noteFolder(file), file.basename, { folder, fileName }),
+      );
     } catch (error) {
       console.error("Word export failed", error);
       notice.setMessage(`Word export failed: ${error instanceof Error ? error.message : String(error)}`);

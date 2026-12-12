@@ -1,4 +1,5 @@
 import type { ImageSizing } from "./docx/writer";
+import { emptyDestinations, type RememberedDestinations } from "./export/remembered";
 import type { FontRole } from "./presets/types";
 
 /** Choices the export dialog remembers between exports. */
@@ -9,6 +10,8 @@ export interface WordExportSettings {
   fonts: Record<FontRole, string>;
   /** Justify body text instead of leaving it left-aligned as in the note. */
   justify: boolean;
+  /** Destinations picked on purpose, offered again for the same note or folder. */
+  destinations: RememberedDestinations;
 }
 
 export const DEFAULT_SETTINGS: WordExportSettings = {
@@ -16,6 +19,7 @@ export const DEFAULT_SETTINGS: WordExportSettings = {
   imageSizing: "full",
   fonts: { body: "", heading: "", mono: "" },
   justify: false,
+  destinations: emptyDestinations(),
 };
 
 /** Fills in anything an older saved version of the settings lacks. */
@@ -24,5 +28,9 @@ export function loadSettings(saved: Partial<WordExportSettings> | null): WordExp
     ...DEFAULT_SETTINGS,
     ...saved,
     fonts: { ...DEFAULT_SETTINGS.fonts, ...saved?.fonts },
+    destinations: {
+      notes: { ...saved?.destinations?.notes },
+      folders: { ...saved?.destinations?.folders },
+    },
   };
 }

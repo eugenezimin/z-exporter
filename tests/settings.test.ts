@@ -12,6 +12,7 @@ describe("loadSettings", () => {
       imageSizing: "original",
       fonts: { body: "", heading: "", mono: "" },
       justify: false,
+      destinations: { notes: {}, folders: {} },
     });
   });
 

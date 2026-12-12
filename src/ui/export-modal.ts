@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import type { ImageSizing } from "../docx/writer";
 import { displayFolder, docxFileName, resolveDestination, type Destination } from "../export/destination";
 import { destinationExists, noteFolder } from "../export/export-note";
+import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
 import type { FontRole } from "../presets/types";
@@ -19,8 +20,17 @@ export interface ExportChoice {
   imageSizing: ImageSizing;
   fonts: Record<FontRole, string>;
   justify: boolean;
+  /** The folder and file name as entered, which the plugin remembers. */
+  folder: string;
+  fileName: string;
   destination: Destination;
 }
+
+const SOURCE_HINTS: Record<DestinationSource, (folder: string) => string> = {
+  note: () => "Remembered from the last export of this note.",
+  folder: (folder) => `Remembered from the last export of a note in “${folder}”.`,
+  default: () => "",
+};
 
 const FONT_FIELDS: { role: FontRole; name: string; monospace: boolean }[] = [
   { role: "body", name: "Text font", monospace: false },
@@ -52,6 +62,7 @@ export class ExportModal extends Modal {
     app: App,
     private readonly file: TFile,
     settings: WordExportSettings,
+    private readonly initial: NoteDestination & { source: DestinationSource },
     private readonly onSubmit: (choice: ExportChoice) => void,
   ) {
     super(app);
@@ -59,8 +70,8 @@ export class ExportModal extends Modal {
     this.imageSizing = settings.imageSizing;
     this.fonts = { ...settings.fonts };
     this.justify = settings.justify;
-    this.folder = displayFolder(noteFolder(file));
-    this.fileName = docxFileName(file.basename);
+    this.folder = initial.folder;
+    this.fileName = initial.fileName;
   }
 
   override onOpen(): void {
@@ -113,7 +124,27 @@ export class ExportModal extends Modal {
     this.showPresetFonts();
     void this.refreshFontWarning();
 
-    new Setting(contentEl).setName("Destination").setHeading();
+    const destinationHeading = new Setting(contentEl)
+      .setName("Destination")
+      .setDesc(SOURCE_HINTS[this.initial.source](displayFolder(noteFolder(this.file))))
+      .setHeading();
+    let folderInput: HTMLInputElement | undefined;
+    let fileNameInput: HTMLInputElement | undefined;
+    if (this.initial.source !== "default") {
+      destinationHeading.addExtraButton((button) =>
+        button
+          .setIcon("rotate-ccw")
+          .setTooltip("Save next to the note")
+          .onClick(() => {
+            this.folder = displayFolder(noteFolder(this.file));
+            this.fileName = docxFileName(this.file.basename);
+            if (folderInput) folderInput.value = this.folder;
+            if (fileNameInput) fileNameInput.value = this.fileName;
+            destinationHeading.setDesc("");
+            void this.refreshWarning();
+          }),
+      );
+    }
     const folderSetting = new Setting(contentEl)
       .setName("Folder")
       .setDesc("A vault folder, or an absolute path such as ~/Documents to save outside the vault.")
@@ -123,6 +154,7 @@ export class ExportModal extends Modal {
           void this.refreshWarning();
         });
         text.inputEl.addClass("word-export-wide-input");
+        folderInput = text.inputEl;
         new FolderSuggest(this.app, text.inputEl);
       });
     const pickFolder = nativeFolderPicker();
@@ -132,8 +164,7 @@ export class ExportModal extends Modal {
           const picked = await pickFolder();
           if (!picked) return;
           this.folder = picked;
-          const input = folderSetting.controlEl.querySelector("input");
-          if (input) input.value = picked;
+          if (folderInput) folderInput.value = picked;
           void this.refreshWarning();
         }),
       );
@@ -145,6 +176,7 @@ export class ExportModal extends Modal {
         void this.refreshWarning();
       });
       text.inputEl.addClass("word-export-wide-input");
+      fileNameInput = text.inputEl;
     });
 
     this.warningEl = contentEl.createDiv({ cls: "mod-warning word-export-warning" });
@@ -204,6 +236,8 @@ export class ExportModal extends Modal {
       imageSizing: this.imageSizing,
       fonts: { ...this.fonts },
       justify: this.justify,
+      folder: this.folder,
+      fileName: this.fileName,
       destination: this.destination(),
     });
   }
