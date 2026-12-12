@@ -1,7 +1,18 @@
 // Walks the HTML that Obsidian's MarkdownRenderer produced and builds the intermediate model.
 // It decides what each element is from tags and classes; the preset later decides how it looks.
 
-import type { Block, HeadingLevel, Inline, ListItem, Marks } from "../model/types";
+import type {
+  Block,
+  CellAlignment,
+  CodeBlock,
+  HeadingLevel,
+  Image,
+  Inline,
+  ListItem,
+  Marks,
+  Table,
+  TableCell,
+} from "../model/types";
 
 /** Obsidian interface chrome that appears in rendered output but isn't note content. */
 const IGNORED_CLASSES = [
@@ -19,7 +30,21 @@ const IGNORED_CLASSES = [
 
 const HEADING_TAGS: Record<string, HeadingLevel> = { H1: 1, H2: 2, H3: 3, H4: 4, H5: 5, H6: 6 };
 
-const BLOCK_TAGS = new Set(["P", "UL", "OL", "DIV", "SECTION", "LI", ...Object.keys(HEADING_TAGS)]);
+const BLOCK_TAGS = new Set([
+  "P",
+  "UL",
+  "OL",
+  "DIV",
+  "SECTION",
+  "LI",
+  "PRE",
+  "HR",
+  "TABLE",
+  ...Object.keys(HEADING_TAGS),
+]);
+
+/** CSS pixels to points. The render container is sized in points, so its pixels convert back exactly. */
+const PX_TO_PT = 0.75;
 
 function isIgnored(el: Element): boolean {
   return IGNORED_CLASSES.some((name) => el.classList.contains(name));
@@ -65,6 +90,12 @@ function walkBlock(el: Element): Block[] {
     case "UL":
     case "OL":
       return [walkList(el)];
+    case "PRE":
+      return [walkCode(el)];
+    case "HR":
+      return [{ kind: "rule" }];
+    case "TABLE":
+      return [walkTable(el)];
     default:
       // Obsidian wraps sections in divs such as `.el-p`; their children carry the content.
       return walkBlocks(el);
@@ -78,6 +109,52 @@ function walkList(el: Element): Block {
     .filter((child) => child.tagName === "LI")
     .map((li) => ({ blocks: walkBlocks(li) }));
   return { kind: "list", ordered, start: Number.isNaN(startAttr) ? 1 : startAttr, items };
+}
+
+function walkCode(pre: Element): CodeBlock {
+  // Prism's token spans and Obsidian's copy button live inside <pre>; only the <code> text matters.
+  const code = pre.querySelector("code") ?? pre;
+  const language = /(?:^|\s)language-(\S+)/.exec(code.className)?.[1] ?? "";
+  const lines = (code.textContent ?? "").replace(/\t/g, "    ").split("\n");
+  if (lines.length > 1 && lines.at(-1) === "") lines.pop();
+  return { kind: "code", language, lines };
+}
+
+function walkTable(table: Element): Table {
+  const rows = Array.from(table.querySelectorAll("tr")).filter((tr) => tr.closest("table") === table);
+  const [headerRow, ...bodyRows] = rows;
+  const headerCells = headerRow ? cellsOf(headerRow) : [];
+  const align = headerCells.map(cellAlignment);
+  const widths = headerCells.map((cell) => cell.getBoundingClientRect().width * PX_TO_PT);
+  return {
+    kind: "table",
+    align,
+    columnWidths: widths.length > 0 && widths.every((width) => width > 0) ? widths : [],
+    header: headerCells.map(walkCell),
+    rows: bodyRows.map((row) => cellsOf(row).map(walkCell)),
+  };
+}
+
+function cellsOf(row: Element): Element[] {
+  return Array.from(row.children).filter((cell) => cell.tagName === "TH" || cell.tagName === "TD");
+}
+
+function walkCell(cell: Element): TableCell {
+  return { content: trimInlines(walkInlineChildren(cell, {})) };
+}
+
+function cellAlignment(cell: Element): CellAlignment | undefined {
+  const value = ((cell as HTMLElement).style?.textAlign || cell.getAttribute("align") || "").toLowerCase();
+  return value === "left" || value === "center" || value === "right" ? value : undefined;
+}
+
+function walkImage(img: HTMLImageElement): Image[] {
+  const src = img.currentSrc || img.getAttribute("src") || "";
+  if (src === "") return [];
+  const rect = img.getBoundingClientRect();
+  const width = rect.width || img.naturalWidth || Number(img.getAttribute("width")) || 0;
+  const height = rect.height || img.naturalHeight || Number(img.getAttribute("height")) || 0;
+  return [{ kind: "image", src, alt: img.alt ?? "", width: width * PX_TO_PT, height: height * PX_TO_PT }];
 }
 
 function walkInlineChildren(el: Element, marks: Marks): Inline[] {
@@ -110,6 +187,8 @@ function walkInline(node: Node, marks: Marks): Inline[] {
       return [{ kind: "text", text: node.textContent ?? "", marks: { ...marks, code: true } }];
     case "A":
       return walkInlineChildren(node, linkMarks(node, marks));
+    case "IMG":
+      return walkImage(node as HTMLImageElement);
     case "INPUT":
     case "SCRIPT":
     case "STYLE":
