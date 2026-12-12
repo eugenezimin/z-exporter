@@ -211,7 +211,7 @@ function linkMarks(a: Element, marks: Marks): Marks {
  * Applies HTML whitespace rules at block level. Leading and trailing spaces are removed, runs of
  * spaces across adjacent text nodes collapse into one, and spaces around line breaks disappear.
  */
-export function trimInlines(inlines: Inline[]): Inline[] {
+function trimInlines(inlines: Inline[]): Inline[] {
   const out: Inline[] = [];
   for (const inline of inlines) {
     if (inline.kind === "break") {

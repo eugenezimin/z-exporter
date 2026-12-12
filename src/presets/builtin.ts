@@ -56,7 +56,7 @@ export const PLAIN: Preset = {
 };
 
 // A book-like look: serif text, generous leading, quiet navy headings and open tables.
-export const CLASSIC: Preset = {
+const CLASSIC: Preset = {
   id: "classic",
   name: "Classic",
   page: { size: "A4", margins: [72, 72, 72, 72] },
@@ -111,7 +111,7 @@ export const CLASSIC: Preset = {
 };
 
 // A corporate report look: compact sans-serif text, blue headings and solid blue table headers.
-export const REPORT: Preset = {
+const REPORT: Preset = {
   id: "report",
   name: "Report",
   page: { size: "A4", margins: [64, 64, 64, 64] },
@@ -167,7 +167,7 @@ export const REPORT: Preset = {
 };
 
 // A paper or thesis look: Times New Roman at 12 pt, black headings and black-ruled tables.
-export const ACADEMIC: Preset = {
+const ACADEMIC: Preset = {
   id: "academic",
   name: "Academic",
   page: { size: "A4", margins: [72, 72, 72, 72] },
@@ -224,7 +224,7 @@ export const ACADEMIC: Preset = {
 };
 
 // A clean, friendly look: Tahoma text, Verdana headings and a teal palette.
-export const MODERN: Preset = {
+const MODERN: Preset = {
   id: "modern",
   name: "Modern",
   page: { size: "A4", margins: [68, 68, 68, 68] },
@@ -280,7 +280,7 @@ export const MODERN: Preset = {
 };
 
 // A look for engineering documents: Arial text, slate headings, dark code blocks and table headers.
-export const TECHNICAL: Preset = {
+const TECHNICAL: Preset = {
   id: "technical",
   name: "Technical",
   page: { size: "A4", margins: [64, 64, 64, 64] },
@@ -339,7 +339,7 @@ export const TECHNICAL: Preset = {
 };
 
 // A dense look for long documents: small Arial, tight spacing and narrow margins.
-export const COMPACT: Preset = {
+const COMPACT: Preset = {
   id: "compact",
   name: "Compact",
   page: { size: "A4", margins: [48, 48, 48, 48] },

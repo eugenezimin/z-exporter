@@ -343,10 +343,6 @@ class Writer {
   }
 }
 
-export function buildDocument(model: DocumentModel, preset: Preset, options: WriteOptions = {}): Document {
-  return new Writer(preset, options).document(model);
-}
-
 export async function writeDocx(model: DocumentModel, preset: Preset, options: WriteOptions = {}): Promise<ArrayBuffer> {
-  return Packer.toArrayBuffer(buildDocument(model, preset, options));
+  return Packer.toArrayBuffer(new Writer(preset, options).document(model));
 }
