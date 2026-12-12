@@ -58,4 +58,35 @@ export interface Preset {
   highlight: {
     background: ColorRef;
   };
+  codeBlock: {
+    size: number;
+    lineHeight: number;
+    color: ColorRef;
+    background: ColorRef;
+    border: ColorRef;
+    borderWidth: number;
+    /** Vertical and horizontal padding inside the block. */
+    padding: [number, number];
+    spaceAfter: number;
+  };
+  table: {
+    size: number;
+    lineHeight: number;
+    border: ColorRef;
+    borderWidth: number;
+    headerBackground: ColorRef;
+    headerBold: boolean;
+    /** Vertical and horizontal padding inside each cell. */
+    cellPadding: [number, number];
+    spaceAfter: number;
+  };
+  rule: {
+    color: ColorRef;
+    width: number;
+    spaceBefore: number;
+    spaceAfter: number;
+  };
+  image: {
+    align: "left" | "center";
+  };
 }

@@ -12,6 +12,8 @@ export const PLAIN: Preset = {
     accent: "#2563c9",
     muted: "#656d76",
     codeBackground: "#eff1f3",
+    blockBackground: "#f6f8fa",
+    border: "#d0d7de",
     highlight: "#fff3a3",
   },
   body: { size: 11, lineHeight: 1.5, spaceBefore: 0, spaceAfter: 8 },
@@ -27,6 +29,28 @@ export const PLAIN: Preset = {
   inlineCode: { size: 10, color: "text", background: "codeBackground" },
   link: { color: "accent", underline: true },
   highlight: { background: "highlight" },
+  codeBlock: {
+    size: 9.5,
+    lineHeight: 1.45,
+    color: "text",
+    background: "blockBackground",
+    border: "border",
+    borderWidth: 0.75,
+    padding: [8, 10],
+    spaceAfter: 10,
+  },
+  table: {
+    size: 10,
+    lineHeight: 1.35,
+    border: "border",
+    borderWidth: 0.75,
+    headerBackground: "blockBackground",
+    headerBold: true,
+    cellPadding: [4, 6],
+    spaceAfter: 10,
+  },
+  rule: { color: "border", width: 1, spaceBefore: 12, spaceAfter: 12 },
+  image: { align: "center" },
 };
 
 export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN];
