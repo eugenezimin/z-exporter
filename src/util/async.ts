@@ -2,11 +2,11 @@
 
 /** Rejects with `message` when `promise` hasn't settled within `ms` milliseconds. */
 export function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: number | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), ms);
+    timer = window.setTimeout(() => reject(new Error(message)), ms);
   });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  return Promise.race([promise, timeout]).finally(() => window.clearTimeout(timer));
 }
 
 /** Checks `condition` every `intervalMs` until it holds, rejecting with `message` after `timeoutMs`. */
@@ -17,6 +17,6 @@ export async function waitUntil(
   const deadline = Date.now() + timeoutMs;
   while (!(await condition())) {
     if (Date.now() >= deadline) throw new Error(message);
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    await new Promise((resolve) => window.setTimeout(resolve, intervalMs));
   }
 }
