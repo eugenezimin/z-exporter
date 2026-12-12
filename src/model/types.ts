@@ -31,6 +31,8 @@ export interface Image {
   /** Rendered size in points, so the picture keeps the size it had in the render. */
   width: number;
   height: number;
+  /** True when the note set the size itself, as in ![[picture.png|300]], which always wins. */
+  sized: boolean;
   /** Filled in by the image loader before writing. */
   data?: ImageData;
 }

@@ -16,7 +16,7 @@ describe("sniffImageType", () => {
 });
 
 describe("collectImages", () => {
-  const image = (src: string) => ({ kind: "image" as const, src, alt: "", width: 1, height: 1 });
+  const image = (src: string) => ({ kind: "image" as const, src, alt: "", width: 1, height: 1, sized: false });
 
   it("finds pictures in paragraphs, nested lists and table cells", () => {
     const blocks: Block[] = [

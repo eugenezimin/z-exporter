@@ -154,7 +154,12 @@ describe("walkBlocks", () => {
     const [paragraph] = walk(`<p><img alt="Figure 1" src="app://local/diagrams/one.png?123" width="640" height="320"></p>`);
     expect(paragraph).toEqual({
       kind: "paragraph",
-      content: [{ kind: "image", src: "app://local/diagrams/one.png?123", alt: "Figure 1", width: 480, height: 240 }],
+      content: [{ kind: "image", src: "app://local/diagrams/one.png?123", alt: "Figure 1", width: 480, height: 240, sized: true }],
     });
+  });
+
+  it("marks pictures without a size in the link as unsized", () => {
+    const [paragraph] = walk(`<p><img alt="" src="app://local/a.png"></p>`);
+    expect(paragraph).toMatchObject({ content: [{ kind: "image", sized: false }] });
   });
 });

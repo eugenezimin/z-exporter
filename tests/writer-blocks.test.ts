@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { writeDocx } from "../src/docx/writer";
+import { writeDocx, type WriteOptions } from "../src/docx/writer";
 import type { Block } from "../src/model/types";
 import { PLAIN } from "../src/presets/builtin";
 import type { Preset } from "../src/presets/types";
@@ -11,8 +11,8 @@ const PNG = Uint8Array.from(
 );
 const text = (value: string, marks = {}) => ({ kind: "text" as const, text: value, marks });
 
-async function bodyOf(blocks: Block[], preset: Preset = PLAIN) {
-  const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks }, preset));
+async function bodyOf(blocks: Block[], preset: Preset = PLAIN, options: WriteOptions = {}) {
+  const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks }, preset, options));
   const xml = (await zip.file("word/document.xml")!.async("string")).replace(/^.*<w:body>|<w:sectPr.*$/gs, "");
   return { xml, zip };
 }
@@ -91,22 +91,43 @@ describe("images", () => {
     alt: "Figure 1",
     width,
     height: width / 2,
+    sized: false,
     data: { type: "png" as const, bytes: PNG },
   });
+  const extent = (xml: string) => {
+    const [, cx, cy] = /<wp:extent cx="(\d+)" cy="(\d+)"/.exec(xml) ?? [];
+    return [Number(cx) / 12700, Number(cy) / 12700];
+  };
 
-  it("embed the picture at its rendered size, centered, with room to grow", async () => {
+  it("stretch a picture alone in its paragraph to the text width by default, centered, with room to grow", async () => {
     const { xml, zip } = await bodyOf([{ kind: "paragraph", content: [image(300)] }]);
     expect(Object.keys(zip.files).some((name) => name.startsWith("word/media/"))).toBe(true);
-    expect(xml).toContain('<wp:extent cx="3810000" cy="1905000"/>');
+    const [width, height] = extent(xml);
+    expect(width).toBeCloseTo(451.3, 0);
+    expect(height).toBeCloseTo(225.7, 0);
     expect(xml).toContain('<w:jc w:val="center"/>');
     expect(xml).toMatch(/w:lineRule="atLeast"/);
     expect(xml).toContain('descr="Figure 1"');
   });
 
+  it("keep the rendered size when sizing is original", async () => {
+    const { xml } = await bodyOf([{ kind: "paragraph", content: [image(300)] }], PLAIN, { imageSizing: "original" });
+    expect(xml).toContain('<wp:extent cx="3810000" cy="1905000"/>');
+  });
+
+  it("keep a size the note set, even when sizing is full", async () => {
+    const { xml } = await bodyOf([{ kind: "paragraph", content: [{ ...image(150), sized: true }] }]);
+    expect(extent(xml)).toEqual([150, 75]);
+  });
+
+  it("leave pictures inside running text at their size", async () => {
+    const { xml } = await bodyOf([{ kind: "paragraph", content: [{ kind: "text", text: "icon ", marks: {} }, image(12)] }]);
+    expect(extent(xml)).toEqual([12, 6]);
+  });
+
   it("shrink pictures wider than the text column", async () => {
-    const { xml } = await bodyOf([{ kind: "paragraph", content: [image(900)] }]);
-    const [, cx] = /<wp:extent cx="(\d+)"/.exec(xml) ?? [];
-    expect(Number(cx) / 12700).toBeCloseTo(451.3, 0);
+    const { xml } = await bodyOf([{ kind: "paragraph", content: [image(900)] }], PLAIN, { imageSizing: "original" });
+    expect(extent(xml)[0]).toBeCloseTo(451.3, 0);
   });
 
   it("skip pictures whose bytes could not be loaded", async () => {

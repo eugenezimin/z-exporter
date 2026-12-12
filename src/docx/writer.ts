@@ -79,9 +79,14 @@ interface ListContext {
   geometry: ListGeometry;
 }
 
+/** "full" stretches pictures that stand alone across the text width; "original" keeps their rendered size. */
+export type ImageSizing = "full" | "original";
+
 export interface WriteOptions {
   /** Measures text in a given font; defaults to a font-independent estimate. */
   measureText?: MeasureText;
+  /** How to size pictures whose size the note didn't set; defaults to "full". */
+  imageSizing?: ImageSizing;
 }
 
 /** Inline content is laid out in a box this wide, in points, with this text size and line height. */
@@ -95,6 +100,7 @@ class Writer {
   private readonly numbering: NumberingConfig[] = [];
   private readonly textWidth: number;
   private readonly measureText: MeasureText;
+  private readonly imageSizing: ImageSizing;
 
   constructor(
     private readonly preset: Preset,
@@ -102,6 +108,7 @@ class Writer {
   ) {
     this.textWidth = textWidthPoints(preset);
     this.measureText = options.measureText ?? estimateTextWidth;
+    this.imageSizing = options.imageSizing ?? "full";
   }
 
   document(model: DocumentModel): Document {
@@ -288,12 +295,13 @@ class Writer {
 
   private inlines(inlines: Inline[], box: InlineBox): ParagraphChild[] {
     const children: ParagraphChild[] = [];
+    const alone = inlines.every((inline) => inline.kind === "image" || inline.kind === "break");
     let index = 0;
     while (index < inlines.length) {
       const inline = inlines[index]!;
       const href = inline.kind === "text" ? inline.marks.href : undefined;
       if (href === undefined) {
-        const child = this.run(inline, box);
+        const child = this.run(inline, box, alone);
         if (child) children.push(child);
         index += 1;
         continue;
@@ -311,21 +319,25 @@ class Writer {
     return children;
   }
 
-  private run(inline: Inline, box: InlineBox): ParagraphChild | undefined {
+  private run(inline: Inline, box: InlineBox, alone: boolean): ParagraphChild | undefined {
     switch (inline.kind) {
       case "break":
         return new TextRun({ break: 1 });
       case "image":
-        return this.picture(inline, box);
+        return this.picture(inline, box, alone);
       case "text":
         return new TextRun({ text: inline.text, ...this.runFormatting(inline) });
     }
   }
 
-  /** Keeps the rendered size, shrinking proportionally when the picture is wider than its box. */
-  private picture(image: Image, box: InlineBox): ImageRun | undefined {
+  /**
+   * A size set in the note wins, then a picture alone in its paragraph fills the box when sizing
+   * is "full"; anything else keeps its rendered size. Nothing grows wider than its box.
+   */
+  private picture(image: Image, box: InlineBox, alone: boolean): ImageRun | undefined {
     if (!image.data || image.width <= 0 || image.height <= 0) return undefined;
-    const scale = Math.min(1, box.width / image.width);
+    const fill = alone && !image.sized && this.imageSizing === "full";
+    const scale = fill ? box.width / image.width : Math.min(1, box.width / image.width);
     return new ImageRun({
       type: image.data.type,
       data: image.data.bytes,

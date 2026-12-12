@@ -154,7 +154,9 @@ function walkImage(img: HTMLImageElement): Image[] {
   const rect = img.getBoundingClientRect();
   const width = rect.width || img.naturalWidth || Number(img.getAttribute("width")) || 0;
   const height = rect.height || img.naturalHeight || Number(img.getAttribute("height")) || 0;
-  return [{ kind: "image", src, alt: img.alt ?? "", width: width * PX_TO_PT, height: height * PX_TO_PT }];
+  // Obsidian turns a size in the link, such as |300 or |300x200, into a width attribute.
+  const sized = img.hasAttribute("width");
+  return [{ kind: "image", src, alt: img.alt ?? "", width: width * PX_TO_PT, height: height * PX_TO_PT, sized }];
 }
 
 function walkInlineChildren(el: Element, marks: Marks): Inline[] {
