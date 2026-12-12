@@ -77,6 +77,11 @@ describe("pageShapes", () => {
     expect(shapes[7]!.attrs).toEqual({ x1: "72", y1: "300", x2: "172", y2: "300", stroke: "#D0D7DE", "stroke-width": "1" });
   });
 
+  it("keeps the spaces where runs of different styles meet", () => {
+    const spaced: Line = { ...line, fragments: [{ kind: "text", x: 0, width: 30, text: " A B ", face: regular, size: 10, color: "112233" }], decorations: [] };
+    expect(pageShapes([{ kind: "line", x: 0, y: 0, line: spaced }], () => undefined)[0]!.text).toBe("\u00a0A\u00a0B\u00a0");
+  });
+
   it("leaves out pictures it has no source for", () => {
     expect(pageShapes(items, () => undefined).some((shape) => shape.tag === "image")).toBe(false);
   });

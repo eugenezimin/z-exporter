@@ -18,6 +18,12 @@ export interface Shape {
 /** Where a picture's bytes can be shown from, or undefined to leave it out. */
 export type ImageUrl = (image: Image) => string | undefined;
 
+/**
+ * SVG drops spaces at the start and end of a text element, where runs of different styles meet, so
+ * spaces are drawn as no-break spaces, which are as wide and never collapse.
+ */
+const keepSpaces = (text: string) => text.replace(/ /g, "\u00a0");
+
 function isSfnt(font: FaceChoice["font"]): font is SfntFont {
   return "names" in font;
 }
@@ -64,7 +70,7 @@ function lineShapes(line: Line, x: number, top: number, imageUrl: ImageUrl): Sha
       attrs.textLength = n(fragment.width);
       attrs.lengthAdjust = "spacing";
     }
-    shapes.push({ tag: "text", attrs, text: fragment.text });
+    shapes.push({ tag: "text", attrs, text: keepSpaces(fragment.text) });
   }
   for (const decoration of line.decorations) {
     if (decoration.kind !== "underline" && decoration.kind !== "strike") continue;
