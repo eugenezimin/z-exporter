@@ -8,7 +8,7 @@ Z-Exporter is an Obsidian plugin that exports notes to Word (.docx) and PDF with
 
 ## What it exports
 
-The plugin renders a note with Obsidian's own renderer, so wikilinks, embeds and the output of other plugins appear as they do in reading view. Headings become Word's built-in heading styles, lists keep their numbering, Markdown tables become real tables that span the page, code blocks become shaded boxes, and pictures are embedded at the text width unless the note gives them a size, as in `![[diagram.png|300]]`. A PDF is printed from the same document model with the same preset, so its fonts, spacing, indents, column widths and picture sizes match the Word file.
+The plugin renders a note with Obsidian's own renderer, so wikilinks, embeds and the output of other plugins appear as they do in reading view. Headings become Word's built-in heading styles, lists keep their numbering, Markdown tables become real tables that span the page, code blocks become shaded boxes, and pictures are embedded at the text width unless the note gives them a size, as in `![[diagram.png|300]]`. A PDF is made from the same document model with the same preset, so its fonts, spacing, indents, column widths and picture sizes match the Word file. By default the Chromium inside Obsidian prints it; the built-in engine, still in beta, lays the pages out itself and writes the PDF directly, embedding only the glyphs each font needs and adding bookmarks for the headings.
 
 Seven presets ship with the plugin, namely Plain, Classic, Report, Academic, Modern, Technical and Compact, and every one of them uses fonts that come with both macOS and Windows.
 
@@ -16,7 +16,7 @@ Seven presets ship with the plugin, namely Plain, Classic, Report, Academic, Mod
 
 ## Using it
 
-Run "Z-Exporter: Export current note to Word or PDF…" from the command palette, or choose "Export…" from a note's file menu. The dialog asks for the format, the preset, the text, heading and monospace fonts, the text alignment, the picture sizing and the destination. Each font field suggests the fonts installed on your computer and falls back to the preset's font when left empty, and the destination defaults to the note's folder but accepts any vault folder or an absolute path outside the vault. The dialog remembers your choices, including a destination picked for a note or for the notes in its folder, and "Export current note with last settings" repeats the last export without asking.
+Run "Z-Exporter: Export current note to Word or PDF…" from the command palette, or choose "Export…" from a note's file menu. The dialog asks for the format and, for PDF, the engine, then the preset, the text, heading and monospace fonts, the text alignment, the picture sizing and the destination. Each font field suggests the fonts installed on your computer and falls back to the preset's font when left empty, and the destination defaults to the note's folder but accepts any vault folder or an absolute path outside the vault. The dialog remembers your choices, including a destination picked for a note or for the notes in its folder, and "Export current note with last settings" repeats the last export without asking.
 
 <p align="center"><img src="./images/export-dialog.png" alt="The export dialog with the format, preset, picture, alignment, font and destination choices" width="420"></p>
 
@@ -26,7 +26,7 @@ The plugin runs on desktop only.
 
 Z-Exporter works offline and sends nothing anywhere. It makes a network request only when a note embeds a picture by web address, as in `![](https://example.com/chart.png)`, and then it downloads that picture during the export so it can be placed in the exported file.
 
-Outside your vault, the plugin reads the system font folders, so the font fields can suggest the fonts installed on your computer, and it writes an export to a folder outside the vault only when you choose one as the destination.
+Outside your vault, the plugin reads the system font folders, so the font fields can suggest the fonts installed on your computer and the built-in PDF engine can embed them, and it writes an export to a folder outside the vault only when you choose one as the destination.
 
 ## Installing
 
