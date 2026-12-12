@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { collectImages, sniffImageType, vaultPathFromResourceUrl } from "../src/images/images";
+import type { Block } from "../src/model/types";
+
+describe("sniffImageType", () => {
+  it("recognizes PNG, JPEG, GIF and BMP signatures", () => {
+    expect(sniffImageType(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d))).toBe("png");
+    expect(sniffImageType(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0))).toBe("jpg");
+    expect(sniffImageType(Uint8Array.of(0x47, 0x49, 0x46, 0x38, 0x39))).toBe("gif");
+    expect(sniffImageType(Uint8Array.of(0x42, 0x4d, 0x00))).toBe("bmp");
+  });
+
+  it("leaves other formats such as SVG for conversion", () => {
+    expect(sniffImageType(new TextEncoder().encode("<svg xmlns="))).toBeUndefined();
+  });
+});
+
+describe("collectImages", () => {
+  const image = (src: string) => ({ kind: "image" as const, src, alt: "", width: 1, height: 1 });
+
+  it("finds pictures in paragraphs, nested lists and table cells", () => {
+    const blocks: Block[] = [
+      { kind: "paragraph", content: [image("a")] },
+      { kind: "list", ordered: false, start: 1, items: [{ blocks: [{ kind: "paragraph", content: [image("b")] }] }] },
+      {
+        kind: "table",
+        align: [],
+        columnWidths: [],
+        header: [{ content: [image("c")] }],
+        rows: [[{ content: [{ kind: "text", text: "x", marks: {} }, image("d")] }]],
+      },
+    ];
+    expect(collectImages(blocks).map((i) => i.src)).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("vaultPathFromResourceUrl", () => {
+  const base = "/Users/me/Vault";
+
+  it("strips the app scheme, the cache-busting query and the vault folder", () => {
+    expect(vaultPathFromResourceUrl("app://abc123/Users/me/Vault/My%20Projects/diagrams/one.png?1730", base)).toBe(
+      "My Projects/diagrams/one.png",
+    );
+  });
+
+  it("decodes non-ASCII paths", () => {
+    const src = `app://abc/Users/me/Vault/${encodeURIComponent("Отчёты")}/a.png`;
+    expect(vaultPathFromResourceUrl(src, base)).toBe("Отчёты/a.png");
+  });
+
+  it("ignores remote URLs and files outside the vault", () => {
+    expect(vaultPathFromResourceUrl("https://example.com/a.png", base)).toBeUndefined();
+    expect(vaultPathFromResourceUrl("app://abc/Users/me/Other/a.png", base)).toBeUndefined();
+  });
+});
