@@ -4,6 +4,7 @@ import { getFrontMatterInfo, normalizePath, type App, type TFile } from "obsidia
 import { textWidthPoints } from "../compile/word";
 import { writeDocx } from "../docx/writer";
 import type { Preset } from "../presets/types";
+import { canvasMeasurer } from "../render/measure";
 import { renderNote } from "../render/render";
 import { loadImages } from "./load-images";
 import { walkBlocks } from "../walk/walker";
@@ -27,7 +28,7 @@ export async function exportNote(app: App, file: TFile, preset: Preset): Promise
   }
 
   const missingImages = await loadImages(app, blocks);
-  const data = await writeDocx({ title: file.basename, blocks }, preset);
+  const data = await writeDocx({ title: file.basename, blocks }, preset, { measureText: canvasMeasurer() });
   return { file: await save(app, outputPath(file), data), missingImages };
 }
 
