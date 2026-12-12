@@ -10,7 +10,9 @@ export type PageItem =
   /** A laid-out line whose top is at y; its baseline is at y + line.baseline. */
   | { kind: "line"; x: number; y: number; line: Line }
   | { kind: "rect"; x: number; y: number; width: number; height: number; color: string }
-  | { kind: "stroke"; x1: number; y1: number; x2: number; y2: number; width: number; color: string };
+  | { kind: "stroke"; x1: number; y1: number; x2: number; y2: number; width: number; color: string }
+  /** Where a heading starts, for the PDF's bookmarks. */
+  | { kind: "bookmark"; level: number; title: string; x: number; y: number };
 
 export interface Page {
   items: PageItem[];

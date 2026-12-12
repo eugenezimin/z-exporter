@@ -29,12 +29,16 @@ export interface LaidOutDocument {
 
 const EMPTY_ROW = (height: number): Row => ({ height, draw: () => [] });
 
-/** Rows for laid-out lines; a list item's first line also draws its marker. */
-function lineRows(lines: Line[], marker?: { line: Line; offset: number }): Row[] {
+/**
+ * Rows for laid-out lines. A list item's first line also draws its marker, and a heading's first
+ * line marks where the heading starts.
+ */
+function lineRows(lines: Line[], marker?: { line: Line; offset: number }, bookmark?: { level: number; title: string }): Row[] {
   return lines.map((line, index) => ({
     height: line.height,
     draw: (x, y): PageItem[] => {
       const items: PageItem[] = [{ kind: "line", x, y, line }];
+      if (index === 0 && bookmark) items.push({ kind: "bookmark", ...bookmark, x, y });
       if (index === 0 && marker) {
         // The marker shares the first line's baseline.
         items.push({ kind: "line", x: x - marker.offset, y: y + line.baseline - marker.line.baseline, line: marker.line });
@@ -114,8 +118,9 @@ class DocumentLayout {
       color: this.color(style.color ?? "text"),
     };
     const lines = this.lines(content, base, this.textWidth, style.size * (style.lineHeight ?? this.preset.body.lineHeight), "left");
+    const title = content.map((inline) => (inline.kind === "text" ? inline.text : "")).join("").trim();
     this.blocks.push({
-      rows: lineRows(lines),
+      rows: lineRows(lines, undefined, title ? { level, title } : undefined),
       x: this.frameLeft,
       spaceBefore: style.spaceBefore,
       spaceAfter: style.spaceAfter,

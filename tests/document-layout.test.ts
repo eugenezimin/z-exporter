@@ -40,6 +40,12 @@ describe("layoutDocument", () => {
     expect(body!.y).toBeCloseTo(72 + 27.5 + 10, 6);
   });
 
+  it("marks where each heading starts, with its level and plain text", () => {
+    const heading: Block = { kind: "heading", level: 2, content: [text("Plan "), { kind: "text", text: "B", marks: { bold: true } }] };
+    const bookmark = layout([paragraph("intro"), heading]).pages[0]!.items.find((item) => item.kind === "bookmark");
+    expect(bookmark).toMatchObject({ kind: "bookmark", level: 2, title: "Plan B", x: 72 });
+  });
+
   it("sizes list markers from the widest number and hangs them before the item text", () => {
     const items = Array.from({ length: 12 }, (_, index) => ({ blocks: [paragraph(`item ${index + 1}`)] }));
     const page = layout([{ kind: "list", ordered: true, start: 1, items }]).pages[0]!;
