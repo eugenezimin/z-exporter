@@ -36,6 +36,8 @@ export interface ExportChoice {
 
 /** Rows whose fields line up in one column of equal width; see styles.css. */
 const FIELD_CLASS = "z-exporter-field";
+/** Rows under a section heading, indented to show they belong to it. */
+const SECTION_ROW_CLASS = "z-exporter-section-row";
 
 const SOURCE_HINTS: Record<DestinationSource, (folder: string) => string> = {
   note: () => "Remembered from the last export of this note.",
@@ -145,7 +147,7 @@ export class ExportModal extends Modal {
 
     new Setting(contentEl).setName("Fonts").setDesc("Empty fields use the preset's fonts.").setHeading();
     for (const field of FONT_FIELDS) {
-      new Setting(contentEl).setClass(FIELD_CLASS).setName(field.name).addText((text) => {
+      new Setting(contentEl).setClass(FIELD_CLASS).setClass(SECTION_ROW_CLASS).setName(field.name).addText((text) => {
         text.setValue(this.fonts[field.role]).onChange((value) => {
           this.fonts[field.role] = value;
           void this.refreshFontWarning();
@@ -180,6 +182,7 @@ export class ExportModal extends Modal {
     }
     const folderSetting = new Setting(contentEl)
       .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
       .setName("Folder")
       .setDesc("A vault folder or an absolute path.")
       .addText((text) => {
@@ -205,7 +208,7 @@ export class ExportModal extends Modal {
       );
     }
 
-    new Setting(contentEl).setClass(FIELD_CLASS).setName("File name").addText((text) => {
+    new Setting(contentEl).setClass(FIELD_CLASS).setClass(SECTION_ROW_CLASS).setName("File name").addText((text) => {
       text.setValue(this.fileName).onChange((value) => {
         this.fileName = value;
         void this.refreshWarning();
