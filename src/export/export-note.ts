@@ -8,6 +8,8 @@ import { writeDocx } from "../docx/writer";
 import { writeHtml } from "../html/writer";
 import type { ImageSizing } from "../layout/pictures";
 import type { Preset } from "../presets/types";
+import { loadRegularFaces } from "../fonts/load";
+import { fontMeasurer } from "../fonts/metrics";
 import { canvasMeasurer } from "../render/measure";
 import { printHtmlToPdf } from "../pdf/print";
 import { renderNote } from "../render/render";
@@ -53,7 +55,10 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   stage("loading pictures");
   const missingImages = await loadImages(app, blocks, textWidthPoints(preset));
   const model = { title: file.basename, blocks };
-  const writeOptions = { measureText: canvasMeasurer(), imageSizing };
+  // List markers are measured with the installed font files, as Word measures them; a family that
+  // isn't installed falls back to the browser's measurement.
+  const fonts = await loadRegularFaces([preset.fonts.body]);
+  const writeOptions = { measureText: fontMeasurer(fonts, canvasMeasurer()), imageSizing };
   let data: Uint8Array;
   if (format === "pdf") {
     stage("laying out the PDF");
