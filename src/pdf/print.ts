@@ -10,6 +10,12 @@ interface WebviewElement extends HTMLElement {
   printToPDF(options: Record<string, unknown>): Promise<Uint8Array>;
 }
 
+declare global {
+  interface HTMLElementTagNameMap {
+    webview: WebviewElement;
+  }
+}
+
 const START_TIMEOUT_MS = 15_000;
 const LOAD_TIMEOUT_MS = 60_000;
 const PRINT_TIMEOUT_MS = 180_000;
@@ -22,23 +28,15 @@ function once(target: HTMLElement, event: string): Promise<void> {
 export async function printHtmlToPdf(html: string, preset: Preset): Promise<Uint8Array> {
   const page = printPage(preset);
   const [top, right, bottom, left] = page.margins;
-  const webview = document.createElement("webview") as WebviewElement;
   // Chromium stops rendering pages it considers hidden, so the webview stays inside the window,
-  // fully transparent and behind everything, with background throttling switched off.
-  webview.setAttribute("webpreferences", "backgroundThrottling=false");
-  webview.setAttribute("src", "about:blank");
-  webview.setCssStyles({
-    position: "fixed",
-    left: "0",
-    top: "0",
-    width: `${Math.round((page.width * 4) / 3)}px`,
-    height: "600px",
-    opacity: "0",
-    pointerEvents: "none",
-    zIndex: "-1",
+  // fully transparent and behind everything (see styles.css), with background throttling off.
+  const webview = createEl("webview", {
+    cls: "z-exporter-print-frame",
+    attr: { webpreferences: "backgroundThrottling=false", src: "about:blank" },
   });
+  webview.setCssProps({ "--z-exporter-page-width": `${Math.round((page.width * 4) / 3)}px` });
   const started = once(webview, "dom-ready");
-  document.body.appendChild(webview);
+  activeDocument.body.appendChild(webview);
 
   try {
     await withTimeout(started, START_TIMEOUT_MS, "PDF export couldn't start Electron's webview");

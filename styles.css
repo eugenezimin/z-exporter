@@ -43,3 +43,29 @@
 .z-exporter-modal .setting-item-heading {
   padding-inline: 0;
 }
+
+/* The note is rendered off screen at the page's text width, so the export can measure its layout. */
+.markdown-preview-view.z-exporter-offscreen {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  width: var(--z-exporter-text-width);
+  padding: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/*
+ * The page printed to PDF. Chromium stops rendering pages it considers hidden, so the frame stays
+ * inside the window, transparent and behind everything else.
+ */
+.z-exporter-print-frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--z-exporter-page-width);
+  height: 600px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}

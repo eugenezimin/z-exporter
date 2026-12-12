@@ -24,16 +24,10 @@ export async function renderNote(
   const component = new Component();
   component.load();
 
-  // The container stays in the document so layout and computed styles work, but off screen.
-  const root = document.body.createDiv({ cls: "markdown-preview-view markdown-rendered z-exporter-offscreen" });
-  root.setCssStyles({
-    position: "fixed",
-    left: "-100000px",
-    top: "0",
-    width: `${widthPoints}pt`,
-    visibility: "hidden",
-    pointerEvents: "none",
-  });
+  // The container stays in the document so layout and computed styles work, but off screen;
+  // styles.css places it, and its width is the text width of the page.
+  const root = activeDocument.body.createDiv({ cls: "markdown-preview-view markdown-rendered z-exporter-offscreen" });
+  root.setCssProps({ "--z-exporter-text-width": `${widthPoints}pt` });
 
   const dispose = () => {
     component.unload();
