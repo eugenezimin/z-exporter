@@ -3,14 +3,15 @@ import { homedir } from "node:os";
 import { resolveDestination } from "./export/destination";
 import { exportNote, noteFolder } from "./export/export-note";
 import { findPreset } from "./presets/builtin";
-import { DEFAULT_SETTINGS, type WordExportSettings } from "./settings";
+import { customizePreset } from "./presets/customize";
+import { DEFAULT_SETTINGS, loadSettings, type WordExportSettings } from "./settings";
 import { ExportModal, vaultBasePath, type ExportChoice } from "./ui/export-modal";
 
 export default class WordExportPlugin extends Plugin {
   private exportSettings: WordExportSettings = { ...DEFAULT_SETTINGS };
 
   override async onload(): Promise<void> {
-    this.exportSettings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<WordExportSettings> | null) };
+    this.exportSettings = loadSettings((await this.loadData()) as Partial<WordExportSettings> | null);
 
     this.addCommand({
       id: "export-current-note",
@@ -58,16 +59,17 @@ export default class WordExportPlugin extends Plugin {
   }
 
   private async export(file: TFile, choice: ExportChoice): Promise<void> {
-    this.exportSettings = { presetId: choice.presetId, imageSizing: choice.imageSizing };
+    const { destination, ...remembered } = choice;
+    this.exportSettings = remembered;
     await this.saveData(this.exportSettings);
 
-    const preset = findPreset(choice.presetId);
+    const preset = customizePreset(findPreset(choice.presetId), { fonts: choice.fonts, justify: choice.justify });
     const notice = new Notice(`Exporting ${file.basename} to Word with ${preset.name}…`, 0);
     try {
       const { path, missingImages } = await exportNote(this.app, file, {
         preset,
         imageSizing: choice.imageSizing,
-        destination: choice.destination,
+        destination,
       });
       const skipped = missingImages.length > 0 ? ` (${missingImages.length} picture(s) could not be loaded)` : "";
       notice.setMessage(`Saved ${path}${skipped}`);

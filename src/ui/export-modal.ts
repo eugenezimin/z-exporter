@@ -1,20 +1,32 @@
-// The dialog shown before an export: which preset, how to size pictures, and where to save.
+// The dialog shown before an export: which preset, fonts, alignment and picture sizing to use,
+// and where to save.
 
 import { FileSystemAdapter, Modal, Setting, type App, type TFile } from "obsidian";
 import { homedir } from "node:os";
 import type { ImageSizing } from "../docx/writer";
 import { displayFolder, docxFileName, resolveDestination, type Destination } from "../export/destination";
 import { destinationExists, noteFolder } from "../export/export-note";
-import { BUILTIN_PRESETS } from "../presets/builtin";
+import { systemFonts } from "../fonts/system-fonts";
+import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
+import type { FontRole } from "../presets/types";
 import type { WordExportSettings } from "../settings";
+import { FontSuggest } from "./font-suggest";
 import { FolderSuggest } from "./folder-suggest";
 import { nativeFolderPicker } from "./native-folder-picker";
 
 export interface ExportChoice {
   presetId: string;
   imageSizing: ImageSizing;
+  fonts: Record<FontRole, string>;
+  justify: boolean;
   destination: Destination;
 }
+
+const FONT_FIELDS: { role: FontRole; name: string; monospace: boolean }[] = [
+  { role: "body", name: "Text font", monospace: false },
+  { role: "heading", name: "Heading font", monospace: false },
+  { role: "mono", name: "Monospace font", monospace: true },
+];
 
 const SIZING_LABELS: Record<ImageSizing, string> = {
   full: "Full width",
@@ -28,9 +40,13 @@ export function vaultBasePath(app: App): string {
 export class ExportModal extends Modal {
   private presetId: string;
   private imageSizing: ImageSizing;
+  private fonts: Record<FontRole, string>;
+  private justify: boolean;
   private folder: string;
   private fileName: string;
   private warningEl!: HTMLElement;
+  private fontWarningEl!: HTMLElement;
+  private readonly fontInputs = new Map<FontRole, HTMLInputElement>();
 
   constructor(
     app: App,
@@ -41,6 +57,8 @@ export class ExportModal extends Modal {
     super(app);
     this.presetId = settings.presetId;
     this.imageSizing = settings.imageSizing;
+    this.fonts = { ...settings.fonts };
+    this.justify = settings.justify;
     this.folder = displayFolder(noteFolder(file));
     this.fileName = docxFileName(file.basename);
   }
@@ -54,7 +72,10 @@ export class ExportModal extends Modal {
       .setDesc("The look of the Word document.")
       .addDropdown((dropdown) => {
         for (const preset of BUILTIN_PRESETS) dropdown.addOption(preset.id, preset.name);
-        dropdown.setValue(this.presetId).onChange((value) => (this.presetId = value));
+        dropdown.setValue(this.presetId).onChange((value) => {
+          this.presetId = value;
+          this.showPresetFonts();
+        });
       });
 
     new Setting(contentEl)
@@ -65,6 +86,34 @@ export class ExportModal extends Modal {
         dropdown.setValue(this.imageSizing).onChange((value) => (this.imageSizing = value as ImageSizing));
       });
 
+    new Setting(contentEl)
+      .setName("Text alignment")
+      .setDesc("Justify body paragraphs and list items. Headings, tables and code stay left-aligned.")
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption("as-is", "As in note")
+          .addOption("justify", "Justified")
+          .setValue(this.justify ? "justify" : "as-is")
+          .onChange((value) => (this.justify = value === "justify")),
+      );
+
+    new Setting(contentEl).setName("Fonts").setDesc("Leave a font empty to use the preset's.").setHeading();
+    for (const field of FONT_FIELDS) {
+      new Setting(contentEl).setName(field.name).addText((text) => {
+        text.setValue(this.fonts[field.role]).onChange((value) => {
+          this.fonts[field.role] = value;
+          void this.refreshFontWarning();
+        });
+        text.inputEl.addClass("word-export-wide-input");
+        this.fontInputs.set(field.role, text.inputEl);
+        new FontSuggest(this.app, text.inputEl, field.monospace);
+      });
+    }
+    this.fontWarningEl = contentEl.createDiv({ cls: "mod-warning word-export-warning" });
+    this.showPresetFonts();
+    void this.refreshFontWarning();
+
+    new Setting(contentEl).setName("Destination").setHeading();
     const folderSetting = new Setting(contentEl)
       .setName("Folder")
       .setDesc("A vault folder, or an absolute path such as ~/Documents to save outside the vault.")
@@ -120,6 +169,25 @@ export class ExportModal extends Modal {
     this.contentEl.empty();
   }
 
+  /** Shows the selected preset's fonts as placeholders, so an empty field says what it means. */
+  private showPresetFonts(): void {
+    const preset = findPreset(this.presetId);
+    for (const [role, input] of this.fontInputs) input.placeholder = preset.fonts[role];
+  }
+
+  /** Warns about chosen fonts this computer doesn't have, which Word would replace. */
+  private async refreshFontWarning(): Promise<void> {
+    const installed = new Set((await systemFonts()).map((font) => font.name.toLowerCase()));
+    const missing = Object.values(this.fonts)
+      .map((font) => font.trim())
+      .filter((font) => font && !installed.has(font.toLowerCase()));
+    this.fontWarningEl.setText(
+      missing.length > 0
+        ? `Not installed on this computer: ${missing.join(", ")}. Word substitutes fonts a reader doesn't have.`
+        : "",
+    );
+  }
+
   private destination(): Destination {
     return resolveDestination(this.folder, this.fileName, vaultBasePath(this.app), homedir());
   }
@@ -131,6 +199,12 @@ export class ExportModal extends Modal {
 
   private submit(): void {
     this.close();
-    this.onSubmit({ presetId: this.presetId, imageSizing: this.imageSizing, destination: this.destination() });
+    this.onSubmit({
+      presetId: this.presetId,
+      imageSizing: this.imageSizing,
+      fonts: { ...this.fonts },
+      justify: this.justify,
+      destination: this.destination(),
+    });
   }
 }
