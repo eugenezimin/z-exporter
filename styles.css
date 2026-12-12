@@ -52,6 +52,71 @@
   color: var(--text-faint);
 }
 
+/*
+ * The preview sits on the left and the choices on the right. The choices set the dialog's height;
+ * the preview takes the same height and scrolls through the pages on its own.
+ */
+.modal.z-exporter-modal {
+  --z-exporter-preview-width: 22em;
+  width: min(calc(var(--dialog-width, 560px) + var(--z-exporter-preview-width) + var(--size-4-6, 24px)), 95vw);
+  max-width: 95vw;
+}
+
+.z-exporter-layout {
+  display: flex;
+  gap: var(--size-4-6, 24px);
+  align-items: stretch;
+}
+
+.z-exporter-form {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.z-exporter-preview {
+  flex: 0 0 var(--z-exporter-preview-width);
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2, 8px);
+  padding: var(--size-4-3, 12px);
+  border-radius: var(--radius-m, 8px);
+  background-color: var(--background-secondary);
+}
+
+.z-exporter-preview-pages {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3, 12px);
+}
+
+/* Pages are paper: white in every theme, with the preset's own colors on them. */
+.z-exporter-preview-page {
+  flex: none;
+  width: 100%;
+  aspect-ratio: var(--z-exporter-page-ratio, 210 / 297);
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* Text is placed run by run as the layout measured it, so the browser mustn't kern or join letters. */
+.z-exporter-preview-page svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+
+.z-exporter-preview-status {
+  flex: none;
+  text-align: center;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
 .z-exporter-warning:empty {
   display: none;
 }

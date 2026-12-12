@@ -1,5 +1,5 @@
 // The dialog shown before an export: which preset, page, fonts, alignment and picture sizing to
-// use, and where to save.
+// use, and where to save, beside a preview of the pages those choices make.
 
 import { FileSystemAdapter, Modal, Setting, type App, type TFile } from "obsidian";
 import { homedir } from "node:os";
@@ -16,12 +16,14 @@ import { destinationExists, noteFolder } from "../export/export-note";
 import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
+import { customizePreset } from "../presets/customize";
 import { PAPER_SIZE_IDS, PAPER_SIZES } from "../presets/page";
 import type { FontRole, Orientation, PaperSize } from "../presets/types";
 import type { PdfEngine, ZExporterSettings } from "../settings";
 import { FontSuggest } from "./font-suggest";
 import { FolderSuggest } from "./folder-suggest";
 import { nativeFolderPicker } from "./native-folder-picker";
+import { ExportPreview } from "./preview";
 
 export interface ExportChoice {
   format: ExportFormat;
@@ -41,6 +43,9 @@ export interface ExportChoice {
 
 /** Rows whose fields line up in one column of equal width; see styles.css. */
 const FIELD_CLASS = "z-exporter-field";
+/** How long typing in a font field pauses before the preview follows, in milliseconds. */
+const FONT_PREVIEW_DELAY_MS = 500;
+
 /** Field rows, indented so they sit inside the dialog's sections. */
 const SECTION_ROW_CLASS = "z-exporter-section-row";
 
@@ -90,6 +95,7 @@ export class ExportModal extends Modal {
   private fontWarningEl!: HTMLElement;
   private readonly fontInputs = new Map<FontRole, HTMLInputElement>();
   private presetPaperOption?: HTMLOptionElement;
+  private preview?: ExportPreview;
 
   constructor(
     app: App,
@@ -114,7 +120,9 @@ export class ExportModal extends Modal {
   override onOpen(): void {
     this.titleEl.setText(`Export “${this.file.basename}”`);
     this.modalEl.addClass("z-exporter-modal");
-    const { contentEl } = this;
+    const layout = this.contentEl.createDiv({ cls: "z-exporter-layout" });
+    this.preview = new ExportPreview(layout, this.app, this.file);
+    const contentEl = layout.createDiv({ cls: "z-exporter-form" });
     let fileNameInput: HTMLInputElement | undefined;
 
     new Setting(contentEl)
@@ -156,6 +164,7 @@ export class ExportModal extends Modal {
           this.presetId = value;
           this.showPresetFonts();
           this.showPresetPaper();
+          this.refreshPreview();
         });
       });
 
@@ -166,7 +175,10 @@ export class ExportModal extends Modal {
       .setDesc("A size set in the note always wins.")
       .addDropdown((dropdown) => {
         for (const [value, label] of Object.entries(SIZING_LABELS)) dropdown.addOption(value, label);
-        dropdown.setValue(this.imageSizing).onChange((value) => (this.imageSizing = value as ImageSizing));
+        dropdown.setValue(this.imageSizing).onChange((value) => {
+          this.imageSizing = value as ImageSizing;
+          this.refreshPreview();
+        });
       });
 
     new Setting(contentEl)
@@ -179,7 +191,10 @@ export class ExportModal extends Modal {
           .addOption("as-is", "As in note")
           .addOption("justify", "Justified")
           .setValue(this.justify ? "justify" : "as-is")
-          .onChange((value) => (this.justify = value === "justify")),
+          .onChange((value) => {
+            this.justify = value === "justify";
+            this.refreshPreview();
+          }),
       );
 
     new Setting(contentEl).setName("Page").setDesc("Margins come from the preset.").setHeading();
@@ -191,7 +206,10 @@ export class ExportModal extends Modal {
         dropdown.addOption("", "");
         for (const size of PAPER_SIZE_IDS) dropdown.addOption(size, PAPER_SIZES[size].label);
         this.presetPaperOption = dropdown.selectEl.options[0];
-        dropdown.setValue(this.paperSize).onChange((value) => (this.paperSize = value as PaperSize | ""));
+        dropdown.setValue(this.paperSize).onChange((value) => {
+          this.paperSize = value as PaperSize | "";
+          this.refreshPreview();
+        });
       });
     this.showPresetPaper();
     new Setting(contentEl)
@@ -200,7 +218,10 @@ export class ExportModal extends Modal {
       .setName("Orientation")
       .addDropdown((dropdown) => {
         for (const [value, label] of Object.entries(ORIENTATION_LABELS)) dropdown.addOption(value, label);
-        dropdown.setValue(this.orientation).onChange((value) => (this.orientation = value as Orientation));
+        dropdown.setValue(this.orientation).onChange((value) => {
+          this.orientation = value as Orientation;
+          this.refreshPreview();
+        });
       });
 
     new Setting(contentEl).setName("Fonts").setDesc("Empty fields use the preset's fonts.").setHeading();
@@ -209,6 +230,7 @@ export class ExportModal extends Modal {
         text.setValue(this.fonts[field.role]).onChange((value) => {
           this.fonts[field.role] = value;
           void this.refreshFontWarning();
+          this.refreshPreview(FONT_PREVIEW_DELAY_MS);
         });
         this.fontInputs.set(field.role, text.inputEl);
         new FontSuggest(this.app, text.inputEl, field.monospace);
@@ -290,10 +312,23 @@ export class ExportModal extends Modal {
       this.submit();
     });
     void this.refreshWarning();
+    this.refreshPreview();
   }
 
   override onClose(): void {
+    this.preview?.destroy();
     this.contentEl.empty();
+  }
+
+  /** Shows the pages the current choices make. */
+  private refreshPreview(delay = 0): void {
+    const preset = customizePreset(findPreset(this.presetId), {
+      fonts: this.fonts,
+      justify: this.justify,
+      paperSize: this.paperSize,
+      orientation: this.orientation,
+    });
+    this.preview?.update(preset, this.imageSizing, delay);
   }
 
   /** Shows the selected preset's fonts as placeholders, so an empty field says what it means. */
