@@ -2,7 +2,7 @@
 // are read from the vault; formats Word can't embed directly are converted to PNG.
 
 import { FileSystemAdapter, requestUrl, type App } from "obsidian";
-import { collectImages, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
+import { bytesFromDataUrl, collectImages, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
 import type { Block, Image } from "../model/types";
 
 const PX_TO_PT = 0.75;
@@ -49,9 +49,9 @@ async function readBytes(app: App, src: string): Promise<Uint8Array<ArrayBuffer>
   const vaultPath = adapter instanceof FileSystemAdapter ? vaultPathFromResourceUrl(src, adapter.getBasePath()) : undefined;
   if (vaultPath !== undefined) return new Uint8Array(await adapter.readBinary(vaultPath));
   if (/^https?:/i.test(src)) return new Uint8Array((await requestUrl({ url: src })).arrayBuffer);
-  const response = await fetch(src);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  const inline = bytesFromDataUrl(src);
+  if (inline) return inline;
+  throw new Error(`Unsupported picture source ${src.slice(0, 80)}`);
 }
 
 function mimeOf(bytes: Uint8Array, type: string | undefined): string {
@@ -64,8 +64,7 @@ function mimeOf(bytes: Uint8Array, type: string | undefined): string {
 async function decodeElement(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob);
   try {
-    const img = new Image();
-    img.src = url;
+    const img = createEl("img", { attr: { src: url } });
     await img.decode();
     return img;
   } finally {
@@ -75,7 +74,7 @@ async function decodeElement(blob: Blob): Promise<HTMLImageElement> {
 
 async function rasterize(blob: Blob, image: Image, minWidth: number): Promise<Uint8Array<ArrayBuffer>> {
   const source = await decodeElement(blob);
-  const canvas = document.createElement("canvas");
+  const canvas = createEl("canvas");
   const width = Math.max(image.width, minWidth);
   canvas.width = Math.max(1, Math.round((width / PX_TO_PT) * RASTER_SCALE));
   canvas.height = Math.max(1, Math.round(((width * image.height) / image.width / PX_TO_PT) * RASTER_SCALE));
