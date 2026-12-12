@@ -14,7 +14,7 @@ Seven presets ship with the plugin, namely Plain, Classic, Report, Academic, Mod
 
 ## Using it
 
-Run "Z-Exporter: Export current note to Word or PDF…" from the command palette, or choose "Export to Word or PDF…" from a note's file menu. The dialog asks for the format, the preset, the text, heading and monospace fonts, the text alignment, the picture sizing and the destination. Each font field suggests the fonts installed on your computer and falls back to the preset's font when left empty, and the destination defaults to the note's folder but accepts any vault folder or an absolute path outside the vault. The dialog remembers your choices, including a destination picked for a note or for the notes in its folder, and "Export current note with last settings" repeats the last export without asking.
+Run "Z-Exporter: Export current note to Word or PDF…" from the command palette, or choose "Export…" from a note's file menu. The dialog asks for the format, the preset, the text, heading and monospace fonts, the text alignment, the picture sizing and the destination. Each font field suggests the fonts installed on your computer and falls back to the preset's font when left empty, and the destination defaults to the note's folder but accepts any vault folder or an absolute path outside the vault. The dialog remembers your choices, including a destination picked for a note or for the notes in its folder, and "Export current note with last settings" repeats the last export without asking.
 
 <p align="center"><img src="./images/export-dialog.png" alt="The export dialog with the format, preset, picture, alignment, font and destination choices" width="420"></p>
 

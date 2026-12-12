@@ -53,7 +53,7 @@ export default class ZExporterPlugin extends Plugin {
         if (!isMarkdown(file)) return;
         menu.addItem((item) =>
           item
-            .setTitle("Export to Word or PDF…")
+            .setTitle("Export…")
             .setIcon("file-output")
             .onClick(() => this.openDialog(file)),
         );
