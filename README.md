@@ -2,13 +2,25 @@
 
 Z-Exporter is an Obsidian plugin that exports notes to Word (.docx) and PDF with the same look. You pick a preset, fonts and alignment, and both formats are laid out from one shared model, so the Word file stays fully editable and the PDF matches it.
 
-## Development
+## What it exports
 
-After `npm install`, the command `npm test` runs the unit tests and `npm run build` type-checks the code and writes `main.js`.
+The plugin renders a note with Obsidian's own renderer, so wikilinks, embeds and the output of other plugins appear as they do in reading view. Headings become Word's built-in heading styles, lists keep their numbering, Markdown tables become real tables that span the page, code blocks become shaded boxes, and pictures are embedded at the text width unless the note gives them a size, as in `![[diagram.png|300]]`. A PDF is printed from the same document model with the same preset, so its fonts, spacing, indents, column widths and picture sizes match the Word file.
 
-The scripts `npm run dev:vault` and `npm run build:vault` build the plugin into a local test vault at `vault-test/test-plugin`, which git ignores so that each developer keeps their own notes there. The first script rebuilds the plugin on every change and the second does a single production build. Create that folder and open it as a vault in Obsidian, run one of the scripts, then turn on community plugins in Settings and enable Z-Exporter. To try it, run "Z-Exporter: Export current note to Word or PDF…" from the command palette or choose "Export to Word or PDF…" from a note's file menu. The dialog that opens asks for the format, the preset, the fonts, the text alignment, the picture sizing and the destination, which defaults to the note's folder.
+Seven presets ship with the plugin, namely Plain, Classic, Report, Academic, Modern, Technical and Compact, and every one of them uses fonts that come with both macOS and Windows.
 
-To install the plugin in another vault, point `OBSIDIAN_PLUGIN_DIR` at that vault's `.obsidian/plugins/z-exporter` folder when running `node esbuild.config.mjs`.
+## Using it
+
+Run "Z-Exporter: Export current note to Word or PDF…" from the command palette, or choose "Export to Word or PDF…" from a note's file menu. The dialog asks for the format, the preset, the text, heading and monospace fonts, the text alignment, the picture sizing and the destination. Each font field suggests the fonts installed on your computer and falls back to the preset's font when left empty, and the destination defaults to the note's folder but accepts any vault folder or an absolute path outside the vault. The dialog remembers your choices, including a destination picked for a note or for the notes in its folder, and "Export current note with last settings" repeats the last export without asking.
+
+The plugin runs on desktop only.
+
+## Installing
+
+Copy `main.js`, `manifest.json` and `styles.css` from a release into `.obsidian/plugins/z-exporter` inside your vault, then enable Z-Exporter under Settings → Community plugins.
+
+## Building
+
+After `npm install`, `npm test` runs the tests and `npm run build` type-checks the code and writes `main.js`. Setting `OBSIDIAN_PLUGIN_DIR` to a vault's `.obsidian/plugins/z-exporter` folder makes every build copy the plugin there, and `npm run dev` rebuilds on each change.
 
 ## License
 
