@@ -1,6 +1,6 @@
 // Loads installed fonts from disk, once per face.
 
-import { readFile } from "node:fs/promises";
+import { FileSystemAdapter } from "obsidian";
 import { resolveFace } from "./resolve";
 import { parseFont, type SfntFont } from "./sfnt";
 import { systemFaces, type InstalledFace } from "./system-fonts";
@@ -11,7 +11,7 @@ export function loadFace(face: InstalledFace): Promise<SfntFont> {
   const key = `${face.path}#${face.index}`;
   let font = loaded.get(key);
   if (!font) {
-    font = readFile(face.path).then((bytes) => parseFont(new Uint8Array(bytes), face.index));
+    font = FileSystemAdapter.readLocalFile(face.path).then((bytes) => parseFont(new Uint8Array(bytes), face.index));
     loaded.set(key, font);
   }
   return font;

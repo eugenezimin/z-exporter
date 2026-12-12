@@ -1,8 +1,9 @@
 // Runs the export pipeline for one note: render, walk and load pictures once, then write either
 // a .docx or a PDF from the same model and preset, and save it.
 
-import { access, mkdir, writeFile } from "node:fs/promises";
-import { getFrontMatterInfo, normalizePath, type App, type TFile } from "obsidian";
+// Obsidian can create folders anywhere but has no API for writing files outside the vault.
+import { access, writeFile } from "node:fs/promises";
+import { FileSystemAdapter, getFrontMatterInfo, normalizePath, type App, type TFile } from "obsidian";
 import { textWidthPoints } from "../compile/word";
 import { writeDocx } from "../docx/writer";
 import { writeHtml } from "../html/writer";
@@ -103,7 +104,7 @@ export function noteFolder(file: TFile): string {
 
 async function save(app: App, destination: Destination, data: Uint8Array): Promise<void> {
   if (destination.kind === "filesystem") {
-    await mkdir(destination.folder, { recursive: true });
+    await FileSystemAdapter.mkdir(destination.folder);
     await writeFile(destination.path, data);
     return;
   }
