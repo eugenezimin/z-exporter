@@ -3,7 +3,12 @@
 import { open, readdir } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import path from "node:path";
-import { readFontFaces, type ReadAt } from "./font-file";
+import { readFontFaces, type FontFace, type ReadAt } from "./font-file";
+
+/** A face of an installed font, with the file it lives in. */
+export interface InstalledFace extends FontFace {
+  path: string;
+}
 
 export interface FontFamily {
   name: string;
@@ -42,7 +47,7 @@ async function fontFiles(folder: string, depth = 0): Promise<string[]> {
   return nested.flat();
 }
 
-async function facesOf(file: string) {
+async function facesOf(file: string): Promise<InstalledFace[]> {
   const handle = await open(file, "r");
   try {
     const read: ReadAt = async (offset, length) => {
@@ -50,7 +55,7 @@ async function facesOf(file: string) {
       const { bytesRead } = await handle.read(buffer, 0, length, offset);
       return buffer.subarray(0, bytesRead);
     };
-    return await readFontFaces(read);
+    return (await readFontFaces(read)).map((face) => ({ ...face, path: file }));
   } finally {
     await handle.close();
   }
@@ -68,14 +73,18 @@ export function mergeFamilies(faces: { family: string; monospace: boolean }[]): 
   return [...families.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-let cached: Promise<FontFamily[]> | undefined;
+let cachedFaces: Promise<InstalledFace[]> | undefined;
 
-/** Installed font families, read once per session. Unreadable files are skipped. */
-export function systemFonts(): Promise<FontFamily[]> {
-  cached ??= (async () => {
+/** Every face of every installed font, read once per session. Unreadable files are skipped. */
+export function systemFaces(): Promise<InstalledFace[]> {
+  cachedFaces ??= (async () => {
     const files = (await Promise.all(fontFolders().map((folder) => fontFiles(folder)))).flat();
-    const faces = await Promise.all(files.map((file) => facesOf(file).catch(() => [])));
-    return mergeFamilies(faces.flat());
+    return (await Promise.all(files.map((file) => facesOf(file).catch(() => [])))).flat();
   })();
-  return cached;
+  return cachedFaces;
+}
+
+/** Installed font families, for the font picker. */
+export async function systemFonts(): Promise<FontFamily[]> {
+  return mergeFamilies(await systemFaces());
 }
