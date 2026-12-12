@@ -1,0 +1,12 @@
+.word-export-wide-input {
+  width: 100%;
+  min-width: 16em;
+}
+
+.word-export-warning:empty {
+  display: none;
+}
+
+.word-export-warning {
+  margin: 0.5em 0;
+}

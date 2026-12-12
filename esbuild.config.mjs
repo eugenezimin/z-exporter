@@ -13,7 +13,7 @@ const installPlugin = {
     build.onEnd(async (result) => {
       if (!installDir || result.errors.length > 0) return;
       await mkdir(installDir, { recursive: true });
-      for (const file of ["main.js", "manifest.json"]) {
+      for (const file of ["main.js", "manifest.json", "styles.css"]) {
         await copyFile(file, path.join(installDir, file));
       }
       console.log(`installed into ${installDir}`);
