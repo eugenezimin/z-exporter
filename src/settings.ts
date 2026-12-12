@@ -1,7 +1,8 @@
 import type { ImageSizing } from "./layout/pictures";
 import type { ExportFormat } from "./export/destination";
 import { emptyDestinations, type RememberedDestinations } from "./export/remembered";
-import type { FontRole } from "./presets/types";
+import { ORIENTATIONS, PAPER_SIZE_IDS } from "./presets/page";
+import type { FontRole, Orientation, PaperSize } from "./presets/types";
 
 /** Who draws the PDF: Z-Exporter's own layout and writer, or Chrome (the Chromium inside Obsidian). */
 export type PdfEngine = "builtin" | "chrome";
@@ -18,6 +19,9 @@ export interface ZExporterSettings {
   fonts: Record<FontRole, string>;
   /** Justify body text instead of leaving it left-aligned as in the note. */
   justify: boolean;
+  /** Paper chosen over the preset's; an empty string keeps the preset's paper. */
+  paperSize: PaperSize | "";
+  orientation: Orientation;
   /** Destinations picked on purpose, offered again for the same note or folder. */
   destinations: RememberedDestinations;
 }
@@ -29,6 +33,8 @@ export const DEFAULT_SETTINGS: ZExporterSettings = {
   imageSizing: "full",
   fonts: { body: "", heading: "", mono: "" },
   justify: false,
+  paperSize: "",
+  orientation: "portrait",
   destinations: emptyDestinations(),
 };
 
@@ -39,6 +45,8 @@ export function loadSettings(saved: Partial<ZExporterSettings> | null): ZExporte
     ...saved,
     // A value this version no longer offers falls back to the default.
     pdfEngine: PDF_ENGINES.includes(saved?.pdfEngine as PdfEngine) ? saved!.pdfEngine! : DEFAULT_SETTINGS.pdfEngine,
+    paperSize: PAPER_SIZE_IDS.includes(saved?.paperSize as PaperSize) ? saved!.paperSize! : DEFAULT_SETTINGS.paperSize,
+    orientation: ORIENTATIONS.includes(saved?.orientation as Orientation) ? saved!.orientation! : DEFAULT_SETTINGS.orientation,
     fonts: { ...DEFAULT_SETTINGS.fonts, ...saved?.fonts },
     destinations: {
       notes: { ...saved?.destinations?.notes },

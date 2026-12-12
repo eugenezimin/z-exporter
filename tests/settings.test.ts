@@ -14,6 +14,8 @@ describe("loadSettings", () => {
       imageSizing: "original",
       fonts: { body: "", heading: "", mono: "" },
       justify: false,
+      paperSize: "",
+      orientation: "portrait",
       destinations: { notes: {}, folders: {} },
     });
   });
@@ -25,5 +27,13 @@ describe("loadSettings", () => {
   it("falls back to the default PDF engine when a saved value is no longer offered", () => {
     expect(loadSettings({ pdfEngine: "chromium" as never }).pdfEngine).toBe("builtin");
     expect(loadSettings({ pdfEngine: "chrome" }).pdfEngine).toBe("chrome");
+  });
+
+  it("keeps a saved paper and orientation and drops values it doesn't know", () => {
+    expect(loadSettings({ paperSize: "Legal", orientation: "landscape" })).toMatchObject({ paperSize: "Legal", orientation: "landscape" });
+    expect(loadSettings({ paperSize: "Foolscap" as never, orientation: "sideways" as never })).toMatchObject({
+      paperSize: "",
+      orientation: "portrait",
+    });
   });
 });
