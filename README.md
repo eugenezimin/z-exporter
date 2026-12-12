@@ -14,6 +14,12 @@ Run "Z-Exporter: Export current note to Word or PDF…" from the command palette
 
 The plugin runs on desktop only.
 
+## Network and file access
+
+Z-Exporter works offline and sends nothing anywhere. It makes a network request only when a note embeds a picture by web address, as in `![](https://example.com/chart.png)`, and then it downloads that picture once so it can be placed in the exported file.
+
+Outside your vault, the plugin reads the system font folders, so the font fields can suggest the fonts installed on your computer, and it writes an export to a folder outside the vault only when you choose one as the destination.
+
 ## Installing
 
 Copy `main.js`, `manifest.json` and `styles.css` from a release into `.obsidian/plugins/z-exporter` inside your vault, then enable Z-Exporter under Settings → Community plugins.
