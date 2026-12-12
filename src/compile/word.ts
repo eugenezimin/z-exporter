@@ -199,6 +199,12 @@ export function compilePage(preset: Preset): ISectionPropertiesOptions {
   };
 }
 
+/** The page size Word uses, in points. */
+export function pageSizePoints(preset: Preset): { width: number; height: number } {
+  const size = PAGE_SIZES[preset.page.size];
+  return { width: size.width / 20, height: size.height / 20 };
+}
+
 /** Width available to text, in points, which the preview column also uses. */
 export function textWidthPoints(preset: Preset): number {
   const [, right, , left] = preset.page.margins;
