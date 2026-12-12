@@ -17,6 +17,8 @@ import { loadImages } from "./load-images";
 
 export interface ExportOptions {
   format: ExportFormat;
+  /** Called as each stage starts, so the user can see where a long export is. */
+  onStage?: (stage: string) => void;
   preset: Preset;
   imageSizing: ImageSizing;
   destination: Destination;
@@ -31,9 +33,15 @@ export interface ExportResult {
 
 export async function exportNote(app: App, file: TFile, options: ExportOptions): Promise<ExportResult> {
   const { format, preset, imageSizing, destination } = options;
+  const startedAt = performance.now();
+  const stage = (name: string) => {
+    console.debug(`Z-Exporter: ${name} (${Math.round(performance.now() - startedAt)} ms)`);
+    options.onStage?.(name);
+  };
   const content = await app.vault.cachedRead(file);
   const markdown = content.slice(getFrontMatterInfo(content).contentStart);
 
+  stage("rendering the note");
   const rendered = await renderNote(app, markdown, file.path, textWidthPoints(preset));
   let blocks;
   try {
@@ -42,14 +50,23 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
     rendered.dispose();
   }
 
+  stage("loading pictures");
   const missingImages = await loadImages(app, blocks, textWidthPoints(preset));
   const model = { title: file.basename, blocks };
   const writeOptions = { measureText: canvasMeasurer(), imageSizing };
-  const data =
-    format === "pdf"
-      ? await printHtmlToPdf(writeHtml(model, preset, writeOptions), preset)
-      : new Uint8Array(await writeDocx(model, preset, writeOptions));
+  let data: Uint8Array;
+  if (format === "pdf") {
+    stage("laying out the PDF");
+    const html = writeHtml(model, preset, writeOptions);
+    stage("printing the PDF");
+    data = await printHtmlToPdf(html, preset);
+  } else {
+    stage("writing the Word file");
+    data = new Uint8Array(await writeDocx(model, preset, writeOptions));
+  }
+  stage("saving");
   await save(app, destination, data);
+  stage("done");
   return { path: destination.path, missingImages };
 }
 

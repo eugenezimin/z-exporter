@@ -92,10 +92,12 @@ export default class ZExporterPlugin extends Plugin {
     await this.saveData(this.exportSettings);
 
     const preset = customizePreset(findPreset(choice.presetId), { fonts: choice.fonts, justify: choice.justify });
-    const notice = new Notice(`Exporting ${file.basename} to ${FORMAT_LABELS[choice.format]} with ${preset.name}…`, 0);
+    const title = `Exporting ${file.basename} to ${FORMAT_LABELS[choice.format]} with ${preset.name}`;
+    const notice = new Notice(`${title}…`, 0);
     try {
       const { path, missingImages } = await exportNote(this.app, file, {
         format: choice.format,
+        onStage: (stage) => notice.setMessage(`${title}: ${stage}…`),
         preset,
         imageSizing: choice.imageSizing,
         destination,
