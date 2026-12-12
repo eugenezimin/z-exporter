@@ -128,4 +128,9 @@ describe("readFontFaces", () => {
       { family: "Pair", subfamily: "Bold", index: 1, weight: 700 },
     ]);
   });
+
+  it("treats a face named italic as italic even without the italic bit", async () => {
+    const font = sampleFont({ subfamily: "Medium Italic", weight: 500, fsSelection: 0x00 });
+    expect(await readFontFaces(reader(font))).toMatchObject([{ italic: true, weight: 500 }]);
+  });
 });

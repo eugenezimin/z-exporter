@@ -24,6 +24,7 @@ const SFNT_VERSIONS = new Set([0x00010000, 0x4f54544f /* OTTO */, 0x74727565 /* 
 /** Typographic names first, because family (ID 1) splits weights into separate families. */
 const FAMILY_NAME_IDS = [16, 1];
 const SUBFAMILY_NAME_IDS = [17, 2];
+const ITALIC_NAME = /italic|oblique/i;
 const ENGLISH_US = 0x0409;
 
 async function view(read: ReadAt, offset: number, length: number): Promise<DataView> {
@@ -84,7 +85,8 @@ async function readFace(read: ReadAt, offset: number, index: number): Promise<Fo
       subfamily,
       index,
       weight: table.getUint16(4),
-      italic: (fsSelection & 0x01) !== 0 || (fsSelection & 0x200) !== 0,
+      // Some fonts forget the italic bit on italic faces, so the style name counts too.
+      italic: (fsSelection & 0x01) !== 0 || (fsSelection & 0x200) !== 0 || ITALIC_NAME.test(subfamily),
       monospace,
       fsType: table.getUint16(8),
     };
@@ -95,7 +97,7 @@ async function readFace(read: ReadAt, offset: number, index: number): Promise<Fo
     subfamily,
     index,
     weight: /bold|black|heavy/.test(style) ? 700 : 400,
-    italic: /italic|oblique/.test(style),
+    italic: ITALIC_NAME.test(style),
     monospace,
     fsType: 0,
   };
