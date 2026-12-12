@@ -39,8 +39,10 @@ export interface Preset {
   lists: {
     /** Indent added per nesting level. */
     indent: number;
-    /** Distance from the bullet to the item text. */
+    /** Smallest distance from the start of the marker to the item text. */
     hanging: number;
+    /** Smallest space between the end of the widest marker and the item text. */
+    gap: number;
     /** Bullet glyphs by nesting level, repeating when nesting goes deeper. */
     bullets: string[];
     /** Space after each list item, used instead of the body paragraph spacing. */

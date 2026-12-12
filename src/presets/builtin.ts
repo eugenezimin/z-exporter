@@ -25,7 +25,7 @@ export const PLAIN: Preset = {
     h5: { size: 11, bold: true, color: "heading", font: "heading", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
     h6: { size: 11, bold: true, italic: true, color: "muted", font: "heading", lineHeight: 1.4, spaceBefore: 10, spaceAfter: 4 },
   },
-  lists: { indent: 18, hanging: 14, bullets: ["•", "◦", "▪"], itemSpacing: 2 },
+  lists: { indent: 18, hanging: 14, gap: 5, bullets: ["•", "◦", "▪"], itemSpacing: 2 },
   inlineCode: { size: 10, color: "text", background: "codeBackground" },
   link: { color: "accent", underline: true },
   highlight: { background: "highlight" },

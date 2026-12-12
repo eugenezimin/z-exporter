@@ -146,38 +146,72 @@ export function compileStyles(preset: Preset): IStylesOptions {
   };
 }
 
-/** Left edge of list text at a nesting level, with the bullet hanging before it. */
-function levelIndent(preset: Preset, level: number) {
-  const { indent, hanging } = preset.lists;
-  return { left: twips(indent * level + hanging), hanging: twips(hanging) };
+/**
+ * Where one list sits, in points. The marker (bullet or number) starts at `markerStart` and the
+ * item text at `markerStart + markerBox`, so the box must hold the widest marker plus a gap.
+ */
+export interface ListGeometry {
+  depth: number;
+  markerStart: number;
+  markerBox: number;
 }
 
-export function bulletLevels(preset: Preset): ILevelsOptions[] {
-  const { bullets } = preset.lists;
-  return Array.from({ length: LIST_LEVELS }, (_, level) => ({
-    level,
-    format: LevelFormat.BULLET,
-    text: bullets[level % bullets.length] ?? "•",
-    alignment: AlignmentType.LEFT,
-    style: { paragraph: { indent: levelIndent(preset, level) } },
-  }));
+/** The markers a list will show, so the widest one can be measured. */
+export function listMarkers(preset: Preset, ordered: boolean, start: number, count: number, depth: number): string[] {
+  if (!ordered) {
+    const { bullets } = preset.lists;
+    return [bullets[depth % bullets.length] ?? "•"];
+  }
+  return Array.from({ length: Math.max(count, 1) }, (_, index) => `${start + index}.`);
 }
 
-/** Every level is decimal, as in Obsidian's reading view; `start` applies to the outermost level. */
-export function orderedLevels(preset: Preset, start: number): ILevelsOptions[] {
-  return Array.from({ length: LIST_LEVELS }, (_, level) => ({
-    level,
-    format: LevelFormat.DECIMAL,
-    text: `%${level + 1}.`,
-    start: level === 0 ? start : 1,
-    alignment: AlignmentType.LEFT,
-    style: { paragraph: { indent: levelIndent(preset, level) } },
-  }));
+/**
+ * Sizes the marker box to the widest marker plus the preset gap, never below the preset hanging
+ * indent. Word jumps to its next default tab stop when a number outgrows the box, so the box
+ * has to grow with the numbers, and it grows only as much as they need.
+ */
+export function listGeometry(preset: Preset, widestMarker: number, parent: ListGeometry | undefined): ListGeometry {
+  const { indent, hanging, gap } = preset.lists;
+  const markerBox = Math.max(hanging, Math.ceil((widestMarker + gap) * 2) / 2);
+  if (!parent) return { depth: 0, markerStart: 0, markerBox };
+  // A nested list keeps its offset from the parent's text, so it moves when the parent's box grows.
+  const parentTextStart = parent.markerStart + parent.markerBox;
+  return { depth: parent.depth + 1, markerStart: parentTextStart + indent - hanging, markerBox };
 }
 
-/** Indent for a later paragraph inside a list item, aligned with the item's text. */
-export function listContinuationIndent(preset: Preset, level: number): { left: number } {
-  return { left: levelIndent(preset, level).left };
+/** Left edge of the item text, which later paragraphs of the item align with. */
+export function listTextStart(geometry: ListGeometry): number {
+  return geometry.markerStart + geometry.markerBox;
+}
+
+/**
+ * Numbering levels for one list. The list's own depth uses the computed geometry; the other
+ * levels step by the preset indent from there, so Word's Tab and Shift+Tab still behave.
+ */
+export function listLevels(preset: Preset, ordered: boolean, start: number, geometry: ListGeometry): ILevelsOptions[] {
+  const { bullets, indent } = preset.lists;
+  return Array.from({ length: LIST_LEVELS }, (_, level) => {
+    const markerStart = Math.max(0, geometry.markerStart + (level - geometry.depth) * indent);
+    const paragraph = {
+      indent: { left: twips(markerStart + geometry.markerBox), hanging: twips(geometry.markerBox) },
+    };
+    return ordered
+      ? {
+          level,
+          format: LevelFormat.DECIMAL,
+          text: `%${level + 1}.`,
+          start: level === geometry.depth ? start : 1,
+          alignment: AlignmentType.LEFT,
+          style: { paragraph },
+        }
+      : {
+          level,
+          format: LevelFormat.BULLET,
+          text: bullets[level % bullets.length] ?? "•",
+          alignment: AlignmentType.LEFT,
+          style: { paragraph },
+        };
+  });
 }
 
 export function compilePage(preset: Preset): ISectionPropertiesOptions {

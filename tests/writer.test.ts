@@ -82,7 +82,7 @@ describe("writeDocx", () => {
     const [, , head, continued, nested] = paragraphs();
     expect(head).toMatch(/<w:ilvl w:val="0"\/>/);
     expect(continued).not.toContain("<w:numPr>");
-    expect(continued).toContain('w:left="280"');
+    expect(continued).toContain('w:left="290"');
     expect(nested).toMatch(/<w:ilvl w:val="1"\/>/);
   });
 
@@ -94,5 +94,19 @@ describe("writeDocx", () => {
     const styles = files["word/styles.xml"]!;
     expect(styles).toMatch(/<w:docDefaults>.*w:line="330".*w:lineRule="exact"/s);
     expect(styles).toContain('w:ascii="Arial"');
+  });
+
+  it("widens the marker box smoothly for two-digit numbers", async () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({ blocks: [{ kind: "paragraph" as const, content: [text(`item ${i + 1}`)] }] }));
+    const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks: [{ kind: "list", ordered: true, start: 1, items }] }, PLAIN));
+    const numbering = (await zip.file("word/numbering.xml")?.async("string")) ?? "";
+    expect(numbering).toMatch(/<w:lvl w:ilvl="0"[^>]*>.*?<w:ind w:left="410" w:hanging="410"\/>/s);
+  });
+
+  it("uses the given text measurer for marker widths", async () => {
+    const list = { kind: "list" as const, ordered: true, start: 1, items: [{ blocks: [] }] };
+    const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks: [list] }, PLAIN, { measureText: () => 30 }));
+    const numbering = (await zip.file("word/numbering.xml")?.async("string")) ?? "";
+    expect(numbering).toMatch(/<w:lvl w:ilvl="0"[^>]*>.*?<w:ind w:left="700" w:hanging="700"\/>/s);
   });
 });

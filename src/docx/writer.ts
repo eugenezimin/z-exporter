@@ -21,18 +21,21 @@ import {
 import {
   atLeastLine,
   border,
-  bulletLevels,
   cellMargins,
   compilePage,
   compileStyles,
-  listContinuationIndent,
-  orderedLevels,
+  listGeometry,
+  listLevels,
+  listMarkers,
+  listTextStart,
   ruleParagraph,
   spacerParagraph,
   STYLE_IDS,
   textWidthPoints,
   twips,
+  type ListGeometry,
 } from "../compile/word";
+import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import type {
   Block,
   CellAlignment,
@@ -70,10 +73,15 @@ const PT_TO_PX = 96 / 72;
 type NumberingConfig = INumberingOptions["config"][number];
 type BodyChild = Paragraph | Table;
 
-/** Where a list paragraph sits: which numbering it uses and how deep it's nested. */
+/** Where a list paragraph sits: which numbering it uses and where its marker and text go. */
 interface ListContext {
   reference: string;
-  level: number;
+  geometry: ListGeometry;
+}
+
+export interface WriteOptions {
+  /** Measures text in a given font; defaults to a font-independent estimate. */
+  measureText?: MeasureText;
 }
 
 /** Inline content is laid out in a box this wide, in points, with this text size and line height. */
@@ -86,9 +94,14 @@ interface InlineBox {
 class Writer {
   private readonly numbering: NumberingConfig[] = [];
   private readonly textWidth: number;
+  private readonly measureText: MeasureText;
 
-  constructor(private readonly preset: Preset) {
+  constructor(
+    private readonly preset: Preset,
+    options: WriteOptions,
+  ) {
     this.textWidth = textWidthPoints(preset);
+    this.measureText = options.measureText ?? estimateTextWidth;
   }
 
   document(model: DocumentModel): Document {
@@ -123,8 +136,8 @@ class Writer {
   }
 
   private paragraph(content: Inline[], list: ListContext | undefined): Paragraph {
-    const indent = list ? listContinuationIndent(this.preset, list.level) : undefined;
-    const box = this.bodyBox(indent ? indent.left / 20 : 0);
+    const indent = list ? { left: twips(listTextStart(list.geometry)) } : undefined;
+    const box = this.bodyBox(list ? listTextStart(list.geometry) : 0);
     return new Paragraph({
       children: this.inlines(content, box),
       ...(list ? { style: STYLE_IDS.listParagraph, indent } : {}),
@@ -145,19 +158,24 @@ class Writer {
   private list(list: List, parent: ListContext | undefined): BodyChild[] {
     // Every list gets its own numbering so that ordered lists restart and keep their start number.
     const reference = `list-${this.numbering.length + 1}`;
-    this.numbering.push({
-      reference,
-      levels: list.ordered ? orderedLevels(this.preset, list.start) : bulletLevels(this.preset),
-    });
-    const context: ListContext = { reference, level: parent ? parent.level + 1 : 0 };
-    const box = this.bodyBox(listContinuationIndent(this.preset, context.level).left / 20);
+    const depth = parent ? parent.geometry.depth + 1 : 0;
+    const { body, fonts } = this.preset;
+    const widest = Math.max(
+      ...listMarkers(this.preset, list.ordered, list.start, list.items.length, depth).map((marker) =>
+        this.measureText(marker, fonts.body, body.size),
+      ),
+    );
+    const geometry = listGeometry(this.preset, widest, parent?.geometry);
+    this.numbering.push({ reference, levels: listLevels(this.preset, list.ordered, list.start, geometry) });
+    const context: ListContext = { reference, geometry };
+    const box = this.bodyBox(listTextStart(geometry));
 
     return list.items.flatMap((item) => {
       const [first, ...rest] = item.blocks;
       const marker = first?.kind === "paragraph" ? first.content : [];
       const head = new Paragraph({
         style: STYLE_IDS.listParagraph,
-        numbering: { reference, level: context.level },
+        numbering: { reference, level: geometry.depth },
         children: this.inlines(marker, box),
         ...this.pictureLayout(marker, box),
       });
@@ -168,7 +186,7 @@ class Writer {
 
   /** Left offset and available width for a block-level box, which moves right inside list items. */
   private blockFrame(list: ListContext | undefined): { indent: number; width: number } {
-    const indent = list ? listContinuationIndent(this.preset, list.level).left / 20 : 0;
+    const indent = list ? listTextStart(list.geometry) : 0;
     return { indent, width: this.textWidth - indent };
   }
 
@@ -339,10 +357,10 @@ class Writer {
   }
 }
 
-export function buildDocument(model: DocumentModel, preset: Preset): Document {
-  return new Writer(preset).document(model);
+export function buildDocument(model: DocumentModel, preset: Preset, options: WriteOptions = {}): Document {
+  return new Writer(preset, options).document(model);
 }
 
-export async function writeDocx(model: DocumentModel, preset: Preset): Promise<ArrayBuffer> {
-  return Packer.toArrayBuffer(buildDocument(model, preset));
+export async function writeDocx(model: DocumentModel, preset: Preset, options: WriteOptions = {}): Promise<ArrayBuffer> {
+  return Packer.toArrayBuffer(buildDocument(model, preset, options));
 }

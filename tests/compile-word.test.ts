@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   atLeastLine,
   border,
-  bulletLevels,
   cellMargins,
   compilePage,
   compileStyles,
   exactLine,
   halfPoints,
-  orderedLevels,
+  listGeometry,
+  listLevels,
+  listMarkers,
+  listTextStart,
   ruleParagraph,
   spacerParagraph,
   textWidthPoints,
@@ -51,17 +53,41 @@ describe("compileStyles", () => {
 });
 
 describe("list numbering", () => {
-  it("cycles bullet glyphs and indents each level", () => {
-    const levels = bulletLevels(PLAIN);
-    expect(levels).toHaveLength(9);
-    expect(levels.map((l) => l.text).slice(0, 4)).toEqual(["•", "◦", "▪", "•"]);
-    expect(levels[1]?.style?.paragraph?.indent).toEqual({ left: 640, hanging: 280 });
+  it("lists every number an ordered list shows, and one bullet for unordered lists", () => {
+    expect(listMarkers(PLAIN, true, 8, 4, 0)).toEqual(["8.", "9.", "10.", "11."]);
+    expect(listMarkers(PLAIN, false, 1, 4, 1)).toEqual(["◦"]);
   });
 
-  it("starts the outer ordered level at the list's first number", () => {
-    const levels = orderedLevels(PLAIN, 3);
-    expect(levels[0]).toMatchObject({ start: 3, text: "%1." });
-    expect(levels[1]).toMatchObject({ start: 1, text: "%2." });
+  it("keeps the preset hanging indent while markers fit", () => {
+    expect(listGeometry(PLAIN, 6, undefined)).toEqual({ depth: 0, markerStart: 0, markerBox: 14 });
+  });
+
+  it("grows the marker box only by what wider numbers need", () => {
+    // "10." at 11 pt is about 15.3 pt wide; with the 5 pt gap the box becomes 20.5 pt, not a tab stop.
+    const two = listGeometry(PLAIN, 15.3, undefined);
+    const three = listGeometry(PLAIN, 21.4, undefined);
+    expect(two.markerBox).toBe(20.5);
+    expect(three.markerBox).toBe(26.5);
+  });
+
+  it("moves nested lists with their parent's text", () => {
+    const parent = listGeometry(PLAIN, 15.3, undefined);
+    const child = listGeometry(PLAIN, 4, parent);
+    expect(child).toEqual({ depth: 1, markerStart: 20.5 + 18 - 14, markerBox: 14 });
+    expect(listTextStart(child)).toBe(38.5);
+  });
+
+  it("writes the geometry into the list's own level and steps the others by the indent", () => {
+    const geometry = listGeometry(PLAIN, 15.3, undefined);
+    const levels = listLevels(PLAIN, true, 3, geometry);
+    expect(levels).toHaveLength(9);
+    expect(levels[0]).toMatchObject({ start: 3, text: "%1.", style: { paragraph: { indent: { left: 410, hanging: 410 } } } });
+    expect(levels[1]).toMatchObject({ start: 1, text: "%2.", style: { paragraph: { indent: { left: 770, hanging: 410 } } } });
+  });
+
+  it("cycles bullet glyphs by level", () => {
+    const levels = listLevels(PLAIN, false, 1, listGeometry(PLAIN, 4, undefined));
+    expect(levels.map((l) => l.text).slice(0, 4)).toEqual(["•", "◦", "▪", "•"]);
   });
 });
 
