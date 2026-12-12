@@ -3,10 +3,5 @@ main.js
 *.docx
 .DS_Store
 coverage/
-# The test vault is a working vault; only its sample notes and plugin list belong in the repository.
-vault-test/test-plugin/*
-!vault-test/test-plugin/.obsidian/
-!vault-test/test-plugin/Milestone 1.md
-!vault-test/test-plugin/Another note.md
-vault-test/test-plugin/.obsidian/*
-!vault-test/test-plugin/.obsidian/community-plugins.json
+# The local test vault stays on each developer's machine.
+vault-test/
