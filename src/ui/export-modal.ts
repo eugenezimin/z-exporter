@@ -123,7 +123,7 @@ export class ExportModal extends Modal {
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
       .setName("PDF engine")
-      .setDesc("The built-in engine lays the PDF out itself.")
+      .setDesc("Built-in is in beta.")
       .addDropdown((dropdown) =>
         dropdown
           .addOption("chromium", "Chromium")
