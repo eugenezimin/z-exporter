@@ -55,6 +55,7 @@ export function compileCss(preset: Preset): string {
   const page = PAGE_SIZES_PT[preset.page.size];
   const [top, right, bottom, left] = preset.page.margins;
   const linkDecoration = link.underline ? "underline" : "none";
+  const tableBorder = `${pt(table.borderWidth)} solid ${color(preset, table.border)}`;
 
   return [
     `@page {\n  size: ${pt(page.width)} ${pt(page.height)};\n  margin: ${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)};\n}`,
@@ -106,6 +107,9 @@ export function compileCss(preset: Preset): string {
     }),
     rule(".wx-doc .wx-codeblock", {
       border: `${pt(codeBlock.borderWidth)} solid ${color(preset, codeBlock.border)}`,
+      // A box that continues on the next page is closed at the break, as Word closes table cells.
+      "box-decoration-break": "clone",
+      "-webkit-box-decoration-break": "clone",
       background: color(preset, codeBlock.background),
       padding: `${pt(codeBlock.padding[0])} ${pt(codeBlock.padding[1])}`,
     }),
@@ -125,9 +129,16 @@ export function compileCss(preset: Preset): string {
       "border-bottom": `${pt(preset.rule.width)} solid ${color(preset, preset.rule.color)}`,
     }),
     rule(".wx-doc .wx-rule", { padding: `${pt(preset.rule.spaceBefore)} 0 ${pt(preset.rule.spaceAfter)}` }),
-    rule(".wx-doc table.wx-table", { "border-collapse": "collapse", "table-layout": "fixed" }),
+    // Collapsed borders straddle the table's edge, so on a full-width table the outer half of the
+    // right border falls outside the printable area and gets clipped. Separate borders drawn on
+    // the inner sides of each cell keep every line inside the table.
+    rule(".wx-doc table.wx-table", { "border-collapse": "separate", "border-spacing": 0, "table-layout": "fixed" }),
     rule(".wx-doc .wx-table th, .wx-doc .wx-table td", {
-      border: `${pt(table.borderWidth)} solid ${color(preset, table.border)}`,
+      border: 0,
+      "border-right": tableBorder,
+      "border-bottom": tableBorder,
+      "box-decoration-break": "clone",
+      "-webkit-box-decoration-break": "clone",
       padding: `${pt(table.cellPadding[0])} ${pt(table.cellPadding[1])}`,
       "font-size": pt(table.size),
       "line-height": pt(table.size * table.lineHeight),
@@ -136,6 +147,8 @@ export function compileCss(preset: Preset): string {
       "text-align": "left",
       "vertical-align": "top",
     }),
+    rule(".wx-doc .wx-table tr > :first-child", { "border-left": tableBorder }),
+    rule(".wx-doc .wx-table thead th", { "border-top": tableBorder }),
     rule(".wx-doc .wx-table th", {
       background: color(preset, table.headerBackground),
       color: color(preset, table.headerColor),
