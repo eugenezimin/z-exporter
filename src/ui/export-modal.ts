@@ -34,6 +34,9 @@ export interface ExportChoice {
   destination: Destination;
 }
 
+/** Rows whose fields line up in one column of equal width; see styles.css. */
+const FIELD_CLASS = "z-exporter-field";
+
 const SOURCE_HINTS: Record<DestinationSource, (folder: string) => string> = {
   note: () => "Remembered from the last export of this note.",
   folder: (folder) => `Remembered from the last export of a note in “${folder}”.`,
@@ -96,6 +99,7 @@ export class ExportModal extends Modal {
     let fileNameInput: HTMLInputElement | undefined;
 
     new Setting(contentEl)
+      .setClass(FIELD_CLASS)
       .setName("Format")
       .setDesc("Both formats come out the same, laid out from the same preset.")
       .addDropdown((dropdown) => {
@@ -109,6 +113,7 @@ export class ExportModal extends Modal {
       });
 
     new Setting(contentEl)
+      .setClass(FIELD_CLASS)
       .setName("Preset")
       .setDesc("The look of the document.")
       .addDropdown((dropdown) => {
@@ -120,6 +125,7 @@ export class ExportModal extends Modal {
       });
 
     new Setting(contentEl)
+      .setClass(FIELD_CLASS)
       .setName("Pictures")
       .setDesc("Pictures with a size in the note, such as ![[diagram.png|300]], always keep that size.")
       .addDropdown((dropdown) => {
@@ -128,6 +134,7 @@ export class ExportModal extends Modal {
       });
 
     new Setting(contentEl)
+      .setClass(FIELD_CLASS)
       .setName("Text alignment")
       .setDesc("Justify body paragraphs and list items. Headings, tables and code stay left-aligned.")
       .addDropdown((dropdown) =>
@@ -140,12 +147,11 @@ export class ExportModal extends Modal {
 
     new Setting(contentEl).setName("Fonts").setDesc("Leave a font empty to use the preset's.").setHeading();
     for (const field of FONT_FIELDS) {
-      new Setting(contentEl).setName(field.name).addText((text) => {
+      new Setting(contentEl).setClass(FIELD_CLASS).setName(field.name).addText((text) => {
         text.setValue(this.fonts[field.role]).onChange((value) => {
           this.fonts[field.role] = value;
           void this.refreshFontWarning();
         });
-        text.inputEl.addClass("z-exporter-wide-input");
         this.fontInputs.set(field.role, text.inputEl);
         new FontSuggest(this.app, text.inputEl, field.monospace);
       });
@@ -175,6 +181,7 @@ export class ExportModal extends Modal {
       );
     }
     const folderSetting = new Setting(contentEl)
+      .setClass(FIELD_CLASS)
       .setName("Folder")
       .setDesc("A vault folder, or an absolute path such as ~/Documents to save outside the vault.")
       .addText((text) => {
@@ -182,14 +189,13 @@ export class ExportModal extends Modal {
           this.folder = value;
           void this.refreshWarning();
         });
-        text.inputEl.addClass("z-exporter-wide-input");
         folderInput = text.inputEl;
         new FolderSuggest(this.app, text.inputEl);
       });
     const pickFolder = nativeFolderPicker();
     if (pickFolder) {
-      folderSetting.addButton((button) =>
-        button.setButtonText("Browse…").onClick(async () => {
+      folderSetting.addExtraButton((button) =>
+        button.setIcon("folder-open").setTooltip("Browse…").onClick(async () => {
           const picked = await pickFolder();
           if (!picked) return;
           this.folder = picked;
@@ -199,12 +205,11 @@ export class ExportModal extends Modal {
       );
     }
 
-    new Setting(contentEl).setName("File name").addText((text) => {
+    new Setting(contentEl).setClass(FIELD_CLASS).setName("File name").addText((text) => {
       text.setValue(this.fileName).onChange((value) => {
         this.fileName = value;
         void this.refreshWarning();
       });
-      text.inputEl.addClass("z-exporter-wide-input");
       fileNameInput = text.inputEl;
     });
 

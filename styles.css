@@ -1,6 +1,21 @@
-.z-exporter-wide-input {
-  width: 100%;
-  min-width: 16em;
+/*
+ * Every dropdown and text field of the export dialog shares one width and one left edge. Each
+ * field row reserves room after its field for an icon button, which the Folder row uses for
+ * Browse, so the fields still line up whether or not a row has one.
+ */
+.z-exporter-modal {
+  --z-exporter-field-width: 17em;
+  --z-exporter-field-trailing: calc(var(--icon-size, 18px) + var(--size-4-3, 12px) * 2);
+}
+
+.z-exporter-modal .z-exporter-field > .setting-item-control {
+  flex: 0 0 calc(var(--z-exporter-field-width) + var(--z-exporter-field-trailing));
+  justify-content: flex-start;
+}
+
+.z-exporter-modal .z-exporter-field > .setting-item-control :is(input[type="text"], select) {
+  width: var(--z-exporter-field-width);
+  max-width: none;
 }
 
 .z-exporter-warning:empty {
