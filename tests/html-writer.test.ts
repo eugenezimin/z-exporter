@@ -105,6 +105,16 @@ describe("the .docx and the HTML share their geometry", () => {
     const img = html.querySelector("img") as HTMLImageElement;
     expect(pts(img.style.width)).toBeCloseTo(Number(cx) / 12700, 1);
   });
+
+  it("shrinks a picture taller than a page to the same size as the Word file", async () => {
+    const tall: DocumentModel = { title: "t", blocks: [{ kind: "paragraph", content: [{ ...picture, height: 2000 }] }] };
+    const zip = await JSZip.loadAsync(await writeDocx(tall, PLAIN));
+    const [, cx, cy] = /<wp:extent cx="(\d+)" cy="(\d+)"/.exec(await zip.file("word/document.xml")!.async("string"))!;
+    const img = parse(writeHtml(tall, PLAIN)).querySelector("img") as HTMLImageElement;
+    expect(pts(img.style.width)).toBeCloseTo(Number(cx) / 12700, 1);
+    expect(pts(img.style.height)).toBeCloseTo(Number(cy) / 12700, 1);
+    expect(pts(img.style.height)).toBeLessThan(700);
+  });
 });
 
 function pts(value: string | null | undefined) {

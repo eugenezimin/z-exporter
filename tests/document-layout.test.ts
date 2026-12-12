@@ -114,4 +114,13 @@ describe("layoutDocument", () => {
     expect(line!.line.fragments[0]).toMatchObject({ kind: "image", x: expect.closeTo(0, 0) });
     expect((line!.line.fragments[0] as { width: number }).width).toBeCloseTo(451.5, 1);
   });
+
+  it("shrinks a picture taller than the page so that it ends above the bottom margin", () => {
+    const picture: Inline = { kind: "image", src: "x", alt: "", width: 300, height: 3000, sized: false, data: { type: "png", bytes: new Uint8Array() } };
+    const result = layout([paragraph("Before"), { kind: "paragraph", content: [picture] }]);
+    const placed = result.pages.flatMap((page) => lines(page.items)).find((item) => item.line.fragments[0]?.kind === "image")!;
+    const image = placed.line.fragments[0] as { width: number; height: number };
+    expect(image.width / image.height).toBeCloseTo(0.1, 2);
+    expect(placed.y + placed.line.height).toBeLessThanOrEqual(result.height - 72);
+  });
 });

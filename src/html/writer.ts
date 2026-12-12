@@ -6,7 +6,7 @@ import { compileCss, pt } from "../compile/css";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import { textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
-import { pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
+import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing, type PictureBox } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
 import type { Block, CodeBlock, DocumentModel, Image, Inline, List, Marks, Table, TableCell } from "../model/types";
 import type { Preset } from "../presets/types";
@@ -39,6 +39,8 @@ function base64(bytes: Uint8Array): string {
 
 class HtmlWriter {
   private readonly textWidth: number;
+  private readonly pictureHeight: number;
+  private readonly cellPictureHeight: number;
   private readonly measureText: MeasureText;
   private readonly imageSizing: ImageSizing;
 
@@ -47,6 +49,8 @@ class HtmlWriter {
     options: HtmlOptions,
   ) {
     this.textWidth = textWidthPoints(preset);
+    this.pictureHeight = pictureHeightLimit(preset);
+    this.cellPictureHeight = pictureHeightLimit(preset, true);
     this.measureText = options.measureText ?? estimateTextWidth;
     this.imageSizing = options.imageSizing ?? "full";
   }
@@ -64,7 +68,7 @@ class HtmlWriter {
   private block(block: Block, list: ListGeometry | undefined): string {
     switch (block.kind) {
       case "heading":
-        return `<h${block.level}>${this.inlines(block.content, this.textWidth) || ZERO_WIDTH_SPACE}</h${block.level}>`;
+        return `<h${block.level}>${this.inlines(block.content, this.bodyBox()) || ZERO_WIDTH_SPACE}</h${block.level}>`;
       case "paragraph":
         return this.paragraph(block.content, list);
       case "list":
@@ -87,7 +91,7 @@ class HtmlWriter {
     const markerHtml = marker
       ? `<span class="wx-marker" style="left: ${pt(marker.geometry.markerStart)}; width: ${pt(marker.geometry.markerBox)}">${escapeHtml(marker.text)}</span>`
       : "";
-    const inner = this.inlines(content, this.textWidth - indent);
+    const inner = this.inlines(content, this.bodyBox(indent));
     return `<p${classes ? ` class="${classes}"` : ""}${style}>${markerHtml}${inner || ZERO_WIDTH_SPACE}</p>`;
   }
 
@@ -138,7 +142,7 @@ class HtmlWriter {
     const cell = (tag: "th" | "td", cells: TableCell[], column: number, width: number) => {
       const align = block.align[column];
       const style = align ? ` style="text-align: ${align}"` : "";
-      const inner = this.inlines(cells[column]?.content ?? [], width - 2 * padding);
+      const inner = this.inlines(cells[column]?.content ?? [], { width: width - 2 * padding, height: this.cellPictureHeight });
       return `<${tag}${style}>${inner || ZERO_WIDTH_SPACE}</${tag}>`;
     };
     const row = (tag: "th" | "td", cells: TableCell[]) =>
@@ -153,7 +157,11 @@ class HtmlWriter {
     ].join("\n");
   }
 
-  private inlines(inlines: Inline[], boxWidth: number): string {
+  private bodyBox(indent = 0): PictureBox {
+    return { width: this.textWidth - indent, height: this.pictureHeight };
+  }
+
+  private inlines(inlines: Inline[], box: PictureBox): string {
     const alone = picturesOnly(inlines);
     let html = "";
     let index = 0;
@@ -161,7 +169,7 @@ class HtmlWriter {
       const inline = inlines[index]!;
       const href = inline.kind === "text" ? inline.marks.href : undefined;
       if (href === undefined) {
-        html += this.inline(inline, boxWidth, alone);
+        html += this.inline(inline, box, alone);
         index += 1;
         continue;
       }
@@ -178,12 +186,12 @@ class HtmlWriter {
     return html;
   }
 
-  private inline(inline: Inline, boxWidth: number, alone: boolean): string {
+  private inline(inline: Inline, box: PictureBox, alone: boolean): string {
     switch (inline.kind) {
       case "break":
         return "<br>";
       case "image":
-        return this.picture(inline, boxWidth, alone);
+        return this.picture(inline, box, alone);
       case "text":
         return this.text(inline.text, inline.marks);
     }
@@ -200,8 +208,8 @@ class HtmlWriter {
     return html;
   }
 
-  private picture(image: Image, boxWidth: number, alone: boolean): string {
-    const size = pictureSize(image, boxWidth, alone, this.imageSizing);
+  private picture(image: Image, box: PictureBox, alone: boolean): string {
+    const size = pictureSize(image, box, alone, this.imageSizing);
     if (!size || !image.data) return "";
     const src = `data:${MIME[image.data.type]};base64,${base64(image.data.bytes)}`;
     return `<img src="${src}" alt="${escapeHtml(image.alt)}" style="width: ${pt(size.width)}; height: ${pt(size.height)}">`;

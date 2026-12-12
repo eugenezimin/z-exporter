@@ -4,7 +4,7 @@
 
 import { pageSizePoints, textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
-import { pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
+import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
 import type { Block, CodeBlock, DocumentModel, HeadingLevel, Inline, List, Table, TableCell } from "../model/types";
 import { resolveColor } from "../presets/colors";
@@ -51,6 +51,8 @@ function lineRows(lines: Line[], marker?: { line: Line; offset: number }, bookma
 class DocumentLayout {
   private readonly frameLeft: number;
   private readonly textWidth: number;
+  private readonly pictureHeight: number;
+  private readonly cellPictureHeight: number;
   private readonly blocks: FlowBlock[] = [];
 
   constructor(
@@ -60,6 +62,8 @@ class DocumentLayout {
   ) {
     this.frameLeft = preset.page.margins[3];
     this.textWidth = textWidthPoints(preset);
+    this.pictureHeight = pictureHeightLimit(preset);
+    this.cellPictureHeight = pictureHeightLimit(preset, true);
   }
 
   layout(model: DocumentModel): LaidOutDocument {
@@ -86,8 +90,16 @@ class DocumentLayout {
     return { family: fonts.body, bold: false, italic: false, size: body.size, color: this.color("text") };
   }
 
-  private lines(content: Inline[], base: BaseStyle, width: number, lineHeight: number, align: Alignment): Line[] {
-    const styled = styleInlines(content, base, this.preset, (image, alone) => pictureSize(image, width, alone, this.options.imageSizing));
+  private lines(
+    content: Inline[],
+    base: BaseStyle,
+    width: number,
+    lineHeight: number,
+    align: Alignment,
+    pictureHeight = this.pictureHeight,
+  ): Line[] {
+    const box = { width, height: pictureHeight };
+    const styled = styleInlines(content, base, this.preset, (image, alone) => pictureSize(image, box, alone, this.options.imageSizing));
     return layoutParagraph(styled, { width, lineHeight, align, baseline: this.options.baseline }, this.fonts, this.strut(base));
   }
 
@@ -261,7 +273,7 @@ class DocumentLayout {
 
     const cellLines = (cells: TableCell[], base: BaseStyle) =>
       widths.map((width, column) =>
-        this.lines(cells[column]?.content ?? [], base, width - 2 * padX, lineHeight, block.align[column] ?? "left"),
+        this.lines(cells[column]?.content ?? [], base, width - 2 * padX, lineHeight, block.align[column] ?? "left", this.cellPictureHeight),
       );
 
     const tableRow = (columns: Line[][], header: boolean): Row => {

@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { writeDocx, type WriteOptions } from "../src/docx/writer";
+import { pictureHeightLimit } from "../src/layout/pictures";
 import type { Block } from "../src/model/types";
 import { PLAIN } from "../src/presets/builtin";
 import type { Preset } from "../src/presets/types";
@@ -128,6 +129,14 @@ describe("images", () => {
   it("shrink pictures wider than the text column", async () => {
     const { xml } = await bodyOf([{ kind: "paragraph", content: [image(900)] }], PLAIN, { imageSizing: "original" });
     expect(extent(xml)[0]).toBeCloseTo(451.3, 0);
+  });
+
+  it("shrink pictures taller than a page, keeping their proportions", async () => {
+    const { xml } = await bodyOf([{ kind: "paragraph", content: [{ ...image(300), height: 3000 }] }]);
+    const [width, height] = extent(xml);
+    expect(height).toBeCloseTo(pictureHeightLimit(PLAIN), -1);
+    expect(height).toBeLessThanOrEqual(pictureHeightLimit(PLAIN) + 0.5);
+    expect(width! / height!).toBeCloseTo(0.1, 2);
   });
 
   it("skip pictures whose bytes could not be loaded", async () => {

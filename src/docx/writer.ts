@@ -32,7 +32,7 @@ import {
   twips,
 } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
-import { pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
+import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import type {
@@ -91,11 +91,15 @@ interface InlineBox {
   width: number;
   size: number;
   lineHeight: number;
+  /** The tallest a picture may be and still fit on a page. */
+  pictureHeight: number;
 }
 
 class Writer {
   private readonly numbering: NumberingConfig[] = [];
   private readonly textWidth: number;
+  private readonly pictureHeight: number;
+  private readonly cellPictureHeight: number;
   private readonly measureText: MeasureText;
   private readonly imageSizing: ImageSizing;
 
@@ -104,6 +108,8 @@ class Writer {
     options: WriteOptions,
   ) {
     this.textWidth = textWidthPoints(preset);
+    this.pictureHeight = pictureHeightLimit(preset);
+    this.cellPictureHeight = pictureHeightLimit(preset, true);
     this.measureText = options.measureText ?? estimateTextWidth;
     this.imageSizing = options.imageSizing ?? "full";
   }
@@ -138,7 +144,8 @@ class Writer {
   }
 
   private bodyBox(indent = 0): InlineBox {
-    return { width: this.textWidth - indent, size: this.preset.body.size, lineHeight: this.preset.body.lineHeight };
+    const { body } = this.preset;
+    return { width: this.textWidth - indent, size: body.size, lineHeight: body.lineHeight, pictureHeight: this.pictureHeight };
   }
 
   private paragraph(content: Inline[], list: ListContext | undefined): Paragraph {
@@ -260,7 +267,12 @@ class Writer {
   ): TableCell {
     const { table } = this.preset;
     const content = cell?.content ?? [];
-    const box: InlineBox = { width: width - 2 * table.cellPadding[1], size: table.size, lineHeight: table.lineHeight };
+    const box: InlineBox = {
+      width: width - 2 * table.cellPadding[1],
+      size: table.size,
+      lineHeight: table.lineHeight,
+      pictureHeight: this.cellPictureHeight,
+    };
     return new TableCell({
       width: { size: twips(width), type: WidthType.DXA },
       ...(headerFill ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: headerFill } } : {}),
@@ -313,7 +325,7 @@ class Writer {
   }
 
   private picture(image: Image, box: InlineBox, alone: boolean): ImageRun | undefined {
-    const size = pictureSize(image, box.width, alone, this.imageSizing);
+    const size = pictureSize(image, { width: box.width, height: box.pictureHeight }, alone, this.imageSizing);
     if (!size || !image.data) return undefined;
     return new ImageRun({
       type: image.data.type,
