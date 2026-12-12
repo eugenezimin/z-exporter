@@ -13,9 +13,7 @@
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit && node esbuild.config.mjs production",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "dev:vault": "OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/z-exporter node esbuild.config.mjs",
-    "build:vault": "tsc --noEmit && OBSIDIAN_PLUGIN_DIR=vault-test/test-plugin/.obsidian/plugins/z-exporter node esbuild.config.mjs production"
+    "typecheck": "tsc --noEmit"
   },
   "license": "MIT",
   "dependencies": {
