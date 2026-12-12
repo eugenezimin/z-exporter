@@ -3,9 +3,11 @@
 
 import {
   AlignmentType,
+  BorderStyle,
   LevelFormat,
   LineRuleType,
   ShadingType,
+  type IBorderOptions,
   type ILevelsOptions,
   type IParagraphStylePropertiesOptions,
   type IRunStylePropertiesOptions,
@@ -13,12 +15,14 @@ import {
   type IStylesOptions,
 } from "docx";
 import { resolveColor } from "../presets/colors";
-import type { HeadingStyle, Preset } from "../presets/types";
+import type { ColorRef, HeadingStyle, Preset } from "../presets/types";
 
 export const STYLE_IDS = {
   inlineCode: "InlineCode",
   internalLink: "InternalLink",
   listParagraph: "ListParagraph",
+  codeBlock: "CodeBlock",
+  tableText: "TableText",
 } as const;
 
 const PAGE_SIZES = {
@@ -93,6 +97,30 @@ export function compileStyles(preset: Preset): IStylesOptions {
         },
       },
     },
+    paragraphStyles: [
+      {
+        id: STYLE_IDS.codeBlock,
+        name: "Code Block",
+        basedOn: "Normal",
+        run: {
+          font: preset.fonts.mono,
+          size: halfPoints(preset.codeBlock.size),
+          color: resolveColor(preset, preset.codeBlock.color),
+        },
+        paragraph: {
+          spacing: { before: 0, after: 0, ...exactLine(preset.codeBlock.size, preset.codeBlock.lineHeight) },
+        },
+      },
+      {
+        id: STYLE_IDS.tableText,
+        name: "Table Text",
+        basedOn: "Normal",
+        run: { size: halfPoints(preset.table.size) },
+        paragraph: {
+          spacing: { before: 0, after: 0, ...exactLine(preset.table.size, preset.table.lineHeight) },
+        },
+      },
+    ],
     characterStyles: [
       {
         id: STYLE_IDS.inlineCode,
@@ -166,4 +194,36 @@ export function compilePage(preset: Preset): ISectionPropertiesOptions {
 export function textWidthPoints(preset: Preset): number {
   const [, right, , left] = preset.page.margins;
   return PAGE_SIZES[preset.page.size].width / 20 - left - right;
+}
+
+/** A single line border; Word measures border widths in eighths of a point. */
+export function border(preset: Preset, color: ColorRef, width: number): IBorderOptions {
+  return { style: BorderStyle.SINGLE, size: Math.max(2, Math.round(width * 8)), color: resolveColor(preset, color) };
+}
+
+/** Cell padding in twips from a [vertical, horizontal] pair in points. */
+export function cellMargins([vertical, horizontal]: [number, number]) {
+  return { top: twips(vertical), bottom: twips(vertical), left: twips(horizontal), right: twips(horizontal) };
+}
+
+/** Paragraph properties for a horizontal rule, drawn as the bottom border of an empty paragraph. */
+export function ruleParagraph(preset: Preset) {
+  const { rule } = preset;
+  return {
+    border: { bottom: { ...border(preset, rule.color, rule.width), space: 0 } },
+    spacing: { before: twips(rule.spaceBefore), after: twips(rule.spaceAfter), line: twips(1), lineRule: LineRuleType.EXACT },
+  };
+}
+
+/**
+ * An empty paragraph exactly `points` tall. Word puts no space after a table, and two tables in a
+ * row need a paragraph between them anyway, so this stands in for the CSS margin below a block.
+ */
+export function spacerParagraph(points: number) {
+  return { spacing: { before: 0, after: 0, line: twips(Math.max(points, 1)), lineRule: LineRuleType.EXACT } };
+}
+
+/** Exact spacing clips pictures, so lines that hold one grow to fit instead. */
+export function atLeastLine(size: number, lineHeight: number) {
+  return { line: twips(size * lineHeight), lineRule: LineRuleType.AT_LEAST };
 }

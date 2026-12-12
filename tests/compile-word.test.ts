@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  atLeastLine,
+  border,
   bulletLevels,
+  cellMargins,
   compilePage,
   compileStyles,
   exactLine,
   halfPoints,
   orderedLevels,
+  ruleParagraph,
+  spacerParagraph,
   textWidthPoints,
   twips,
 } from "../src/compile/word";
@@ -70,5 +75,45 @@ describe("page geometry", () => {
 
   it("reports the text width in points", () => {
     expect(textWidthPoints(PLAIN)).toBeCloseTo(451.3, 1);
+  });
+});
+
+describe("block styles", () => {
+  const styles = compileStyles(PLAIN);
+  const style = (id: string) => styles.paragraphStyles?.find((s) => s.id === id);
+
+  it("sets code lines in the mono font with exact spacing and no paragraph gaps", () => {
+    expect(style("CodeBlock")?.run).toMatchObject({ font: "Courier New", size: 19 });
+    expect(style("CodeBlock")?.paragraph?.spacing).toEqual({ before: 0, after: 0, line: 276, lineRule: "exact" });
+  });
+
+  it("sets table text at the table size", () => {
+    expect(style("TableText")?.run).toMatchObject({ size: 20 });
+    expect(style("TableText")?.paragraph?.spacing).toEqual({ before: 0, after: 0, line: 270, lineRule: "exact" });
+  });
+});
+
+describe("block helpers", () => {
+  it("converts border widths to eighths of a point", () => {
+    expect(border(PLAIN, "border", 0.75)).toEqual({ style: "single", size: 6, color: "D0D7DE" });
+  });
+
+  it("converts cell padding to twips", () => {
+    expect(cellMargins([4, 6])).toEqual({ top: 80, bottom: 80, left: 120, right: 120 });
+  });
+
+  it("draws rules as a bottom border with the preset spacing", () => {
+    expect(ruleParagraph(PLAIN)).toMatchObject({
+      border: { bottom: { size: 8, color: "D0D7DE" } },
+      spacing: { before: 240, after: 240 },
+    });
+  });
+
+  it("makes spacers exactly as tall as the gap they replace", () => {
+    expect(spacerParagraph(10).spacing).toEqual({ before: 0, after: 0, line: 200, lineRule: "exact" });
+  });
+
+  it("lets lines with pictures grow", () => {
+    expect(atLeastLine(11, 1.5)).toEqual({ line: 330, lineRule: "atLeast" });
   });
 });
