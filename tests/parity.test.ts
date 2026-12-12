@@ -1,0 +1,91 @@
+// The PDF and the .docx only look the same if both compilers turn every preset value into the
+// same number, so this checks the CSS against the Word styles for every built-in preset.
+
+import { describe, expect, it } from "vitest";
+import { compileCss } from "../src/compile/css";
+import { compileStyles } from "../src/compile/word";
+import { BUILTIN_PRESETS } from "../src/presets/builtin";
+
+function parseCss(css: string): Map<string, Record<string, string>> {
+  const rules = new Map<string, Record<string, string>>();
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const declarations: Record<string, string> = {};
+    for (const line of body!.split(";")) {
+      const at = line.indexOf(":");
+      if (at > 0) declarations[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+    }
+    rules.set(selector!.trim(), { ...rules.get(selector!.trim()), ...declarations });
+  }
+  return rules;
+}
+
+const points = (value: string | undefined) => Number(value?.replace(/pt$/, ""));
+const fromTwips = (twips: number | undefined) => (twips ?? NaN) / 20;
+const fromHalfPoints = (halfPoints: number | undefined) => (halfPoints ?? NaN) / 2;
+const firstFont = (value: string | undefined) => /^"([^"]+)"/.exec(value ?? "")?.[1];
+const paddingOf = (value: string | undefined) => (value ?? "").split(/\s+/).map(points);
+
+describe.each(BUILTIN_PRESETS.map((preset) => [preset.name, preset] as const))("%s", (_, preset) => {
+  const css = parseCss(compileCss(preset));
+  const styles = compileStyles(preset);
+  const rule = (selector: string) => css.get(selector) ?? {};
+
+  it("matches body text", () => {
+    const doc = styles.default!.document!;
+    expect(firstFont(rule(".wx-doc")["font-family"])).toBe(doc.run!.font);
+    expect(points(rule(".wx-doc")["font-size"])).toBe(fromHalfPoints(doc.run!.size as number));
+    expect(rule(".wx-doc").color).toBe(`#${String(doc.run!.color).toLowerCase()}`);
+    const p = rule(".wx-doc p");
+    expect(points(p["line-height"])).toBeCloseTo(fromTwips(doc.paragraph!.spacing!.line), 1);
+    const [before, , after] = paddingOf(p.padding);
+    expect(before).toBe(fromTwips(doc.paragraph!.spacing!.before));
+    expect(after).toBe(fromTwips(doc.paragraph!.spacing!.after));
+    expect(p["text-align"]).toBe(doc.paragraph!.alignment === "both" ? "justify" : "left");
+  });
+
+  it("matches list item spacing", () => {
+    expect(points(rule(".wx-doc p.wx-li")["padding-bottom"])).toBe(fromTwips(styles.default!.listParagraph!.paragraph!.spacing!.after));
+  });
+
+  it.each([1, 2, 3, 4, 5, 6] as const)("matches heading %i", (level) => {
+    const word = styles.default![`heading${level}`]!;
+    const h = rule(`.wx-doc h${level}`);
+    expect(firstFont(h["font-family"])).toBe(word.run!.font);
+    expect(points(h["font-size"])).toBe(fromHalfPoints(word.run!.size as number));
+    expect(h["font-weight"]).toBe(word.run!.bold ? "700" : "400");
+    expect(h["font-style"]).toBe(word.run!.italics ? "italic" : "normal");
+    expect(h.color).toBe(`#${String(word.run!.color).toLowerCase()}`);
+    expect(points(h["line-height"])).toBeCloseTo(fromTwips(word.paragraph!.spacing!.line), 1);
+    const [before, , after] = paddingOf(h.padding);
+    expect(before).toBe(fromTwips(word.paragraph!.spacing!.before));
+    expect(after).toBe(fromTwips(word.paragraph!.spacing!.after));
+  });
+
+  it("matches inline code", () => {
+    const word = styles.characterStyles!.find((s) => s.id === "InlineCode")!.run!;
+    const code = rule(".wx-doc code.wx-code");
+    expect(firstFont(code["font-family"])).toBe(word.font);
+    expect(points(code["font-size"])).toBe(fromHalfPoints(word.size as number));
+    expect(code.color).toBe(`#${String(word.color).toLowerCase()}`);
+    expect(code.background).toBe(`#${String(word.shading!.fill).toLowerCase()}`);
+  });
+
+  it("matches code blocks", () => {
+    const word = styles.paragraphStyles!.find((s) => s.id === "CodeBlock")!;
+    const line = rule(".wx-doc .wx-codeline");
+    expect(firstFont(line["font-family"])).toBe(word.run!.font);
+    expect(points(line["font-size"])).toBe(fromHalfPoints(word.run!.size as number));
+    expect(points(line["line-height"])).toBeCloseTo(fromTwips(word.paragraph!.spacing!.line), 1);
+  });
+
+  it("matches table text and headers", () => {
+    const text = styles.paragraphStyles!.find((s) => s.id === "TableText")!;
+    const header = styles.paragraphStyles!.find((s) => s.id === "TableHeader")!;
+    const cell = rule(".wx-doc .wx-table th, .wx-doc .wx-table td");
+    const th = rule(".wx-doc .wx-table th");
+    expect(points(cell["font-size"])).toBe(fromHalfPoints(text.run!.size as number));
+    expect(points(cell["line-height"])).toBeCloseTo(fromTwips(text.paragraph!.spacing!.line), 1);
+    expect(th["font-weight"]).toBe(header.run!.bold ? "700" : "400");
+    expect(th.color).toBe(`#${String(header.run!.color).toLowerCase()}`);
+  });
+});
