@@ -76,6 +76,7 @@ export class ExportModal extends Modal {
 
   override onOpen(): void {
     this.setTitle(`Export “${this.file.basename}” to Word`);
+    this.modalEl.addClass("word-export-modal");
     const { contentEl } = this;
 
     new Setting(contentEl)
