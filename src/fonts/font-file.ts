@@ -1,18 +1,29 @@
-// Reads the family name and fixed-pitch flag from TrueType and OpenType files, including
-// collections (.ttc/.otc), by reading only the few bytes it needs from each file.
+// Reads each face's family and style, its fixed-pitch flag and its embedding permissions from
+// TrueType and OpenType files, including collections (.ttc/.otc), by reading only the few bytes it
+// needs from each file.
 
 /** Reads `length` bytes at `offset`; shorter results mean the file ended. */
 export type ReadAt = (offset: number, length: number) => Promise<Uint8Array>;
 
 export interface FontFace {
   family: string;
+  /** Style name within the family, such as "Bold Italic". */
+  subfamily: string;
+  /** Position of the face in a font collection, 0 for single fonts. */
+  index: number;
+  /** usWeightClass, 100 to 900. */
+  weight: number;
+  italic: boolean;
   monospace: boolean;
+  /** OS/2 fsType embedding permissions. */
+  fsType: number;
 }
 
 const TAG_TTCF = 0x74746366;
 const SFNT_VERSIONS = new Set([0x00010000, 0x4f54544f /* OTTO */, 0x74727565 /* true */]);
-/** Typographic family first, because family (ID 1) splits weights into separate families. */
+/** Typographic names first, because family (ID 1) splits weights into separate families. */
 const FAMILY_NAME_IDS = [16, 1];
+const SUBFAMILY_NAME_IDS = [17, 2];
 const ENGLISH_US = 0x0409;
 
 async function view(read: ReadAt, offset: number, length: number): Promise<DataView> {
@@ -27,14 +38,16 @@ export async function readFontFaces(read: ReadAt): Promise<FontFace[]> {
     const count = Math.min(header.getUint32(8), 64);
     const offsets = await view(read, 12, count * 4);
     const faces = await Promise.all(
-      Array.from({ length: count }, (_, index) => readFace(read, offsets.getUint32(index * 4)).catch(() => undefined)),
+      Array.from({ length: count }, (_, index) =>
+        readFace(read, offsets.getUint32(index * 4), index).catch(() => undefined),
+      ),
     );
     return faces.filter((face): face is FontFace => face !== undefined);
   }
-  return [await readFace(read, 0)];
+  return [await readFace(read, 0, 0)];
 }
 
-async function readFace(read: ReadAt, offset: number): Promise<FontFace> {
+async function readFace(read: ReadAt, offset: number, index: number): Promise<FontFace> {
   const header = await view(read, offset, 12);
   if (!SFNT_VERSIONS.has(header.getUint32(0))) throw new Error("Not a TrueType or OpenType font");
   const tableCount = header.getUint16(4);
@@ -53,15 +66,42 @@ async function readFace(read: ReadAt, offset: number): Promise<FontFace> {
 
   const name = tables.get("name");
   if (!name) throw new Error("Font has no name table");
-  const family = await readFamilyName(read, name.offset, name.length);
+  const family = await readName(read, name.offset, name.length, FAMILY_NAME_IDS);
   if (!family) throw new Error("Font has no family name");
+  const subfamily = (await readName(read, name.offset, name.length, SUBFAMILY_NAME_IDS)) ?? "Regular";
 
   const post = tables.get("post");
   const monospace = post && post.length >= 16 ? (await view(read, post.offset + 12, 4)).getUint32(0) !== 0 : false;
-  return { family, monospace };
+
+  // OS/2 holds the weight, the style bits and the embedding permissions; without it, the style
+  // name is the best guide.
+  const os2 = tables.get("OS/2");
+  if (os2 && os2.length >= 64) {
+    const table = await view(read, os2.offset, 64);
+    const fsSelection = table.getUint16(62);
+    return {
+      family,
+      subfamily,
+      index,
+      weight: table.getUint16(4),
+      italic: (fsSelection & 0x01) !== 0 || (fsSelection & 0x200) !== 0,
+      monospace,
+      fsType: table.getUint16(8),
+    };
+  }
+  const style = subfamily.toLowerCase();
+  return {
+    family,
+    subfamily,
+    index,
+    weight: /bold|black|heavy/.test(style) ? 700 : 400,
+    italic: /italic|oblique/.test(style),
+    monospace,
+    fsType: 0,
+  };
 }
 
-async function readFamilyName(read: ReadAt, offset: number, length: number): Promise<string | undefined> {
+async function readName(read: ReadAt, offset: number, length: number, ids: number[]): Promise<string | undefined> {
   const table = await view(read, offset, length);
   const count = table.getUint16(2);
   const stringsAt = table.getUint16(4);
@@ -77,7 +117,7 @@ async function readFamilyName(read: ReadAt, offset: number, length: number): Pro
     const nameId = table.getUint16(at + 6);
     const size = table.getUint16(at + 8);
     const start = stringsAt + table.getUint16(at + 10);
-    const idRank = FAMILY_NAME_IDS.indexOf(nameId);
+    const idRank = ids.indexOf(nameId);
     if (idRank < 0 || start + size > length) continue;
 
     const bytes = new Uint8Array(table.buffer, table.byteOffset + start, size);
