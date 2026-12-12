@@ -3,7 +3,7 @@
 
 import { FileSystemAdapter, requestUrl, type App } from "obsidian";
 import { bytesFromDataUrl, collectImages, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
-import type { Block, Image } from "../model/types";
+import type { Block, Image, ImageData } from "../model/types";
 
 const PX_TO_PT = 0.75;
 /** Vector and unusual formats are rasterized at twice their rendered size so they stay sharp in print. */
@@ -13,12 +13,18 @@ const RASTER_SCALE = 2;
  * Loads every picture and returns the sources that could not be loaded. Converted pictures are
  * rasterized at least `minWidth` points wide, so stretching them to the page keeps them sharp.
  */
-export async function loadImages(app: App, blocks: Block[], minWidth: number): Promise<string[]> {
+export async function loadImages(
+  app: App,
+  blocks: Block[],
+  minWidth: number,
+  /** Formats the output can embed as they are; anything else is converted to PNG. */
+  keep: ReadonlySet<ImageData["type"]> = new Set(["png", "jpg", "gif", "bmp"]),
+): Promise<string[]> {
   const failed: string[] = [];
   await Promise.all(
     collectImages(blocks).map(async (image) => {
       try {
-        await loadImage(app, image, minWidth);
+        await loadImage(app, image, minWidth, keep);
       } catch (error) {
         console.warn("Z-Exporter could not load a picture", image.src, error);
         failed.push(image.src);
@@ -28,7 +34,7 @@ export async function loadImages(app: App, blocks: Block[], minWidth: number): P
   return failed;
 }
 
-async function loadImage(app: App, image: Image, minWidth: number): Promise<void> {
+async function loadImage(app: App, image: Image, minWidth: number, keep: ReadonlySet<ImageData["type"]>): Promise<void> {
   const bytes = await readBytes(app, image.src);
   const type = sniffImageType(bytes);
   const blob = new Blob([bytes], { type: mimeOf(bytes, type) });
@@ -41,7 +47,7 @@ async function loadImage(app: App, image: Image, minWidth: number): Promise<void
   }
   bitmap?.close();
 
-  image.data = type ? { type, bytes } : { type: "png", bytes: await rasterize(blob, image, minWidth) };
+  image.data = type && keep.has(type) ? { type, bytes } : { type: "png", bytes: await rasterize(blob, image, minWidth) };
 }
 
 async function readBytes(app: App, src: string): Promise<Uint8Array<ArrayBuffer>> {
