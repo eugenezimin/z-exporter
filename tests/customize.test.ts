@@ -20,6 +20,7 @@ describe("customizePreset", () => {
       margins: PLAIN.page.margins,
     });
     expect(customizePreset(PLAIN, {}).page).toMatchObject({ size: "A4", orientation: undefined });
+    expect(customizePreset(PLAIN, { paperSize: "" }).page.size).toBe("A4");
   });
 
   it("leaves the original preset untouched", () => {

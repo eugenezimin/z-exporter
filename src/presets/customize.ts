@@ -8,8 +8,8 @@ export interface PresetCustomization {
   fonts?: Partial<Record<FontRole, string>>;
   /** Justify body text instead of leaving it as the note has it. */
   justify?: boolean;
-  /** Paper to use instead of the preset's. */
-  paperSize?: PaperSize;
+  /** Paper to use instead of the preset's; empty keeps the preset's paper. */
+  paperSize?: PaperSize | "";
   /** Turns the page; the preset's margins stay with the top, right, bottom and left of the turned page. */
   orientation?: Orientation;
 }
@@ -25,7 +25,7 @@ export function customizePreset(preset: Preset, customization: PresetCustomizati
     fonts,
     page: {
       ...preset.page,
-      size: customization.paperSize ?? preset.page.size,
+      size: customization.paperSize || preset.page.size,
       orientation: customization.orientation ?? preset.page.orientation,
     },
     body: { ...preset.body, align: customization.justify ? "justify" : preset.body.align },
