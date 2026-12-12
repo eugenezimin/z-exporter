@@ -1,5 +1,6 @@
 // Runs the export pipeline for one note: render, walk and load pictures once, then write either
-// a .docx or a PDF from the same model and preset, and save it.
+// a .docx or a PDF from the same model and preset, and save it. The dialog's preview runs the
+// first half, preparing the note, too.
 
 // Obsidian can create folders anywhere but has no API for writing files outside the vault.
 import { access, writeFile } from "node:fs/promises";
@@ -8,6 +9,7 @@ import { textWidthPoints } from "../compile/word";
 import { writeDocx } from "../docx/writer";
 import { writeHtml } from "../html/writer";
 import type { ImageSizing } from "../layout/pictures";
+import type { DocumentModel, ImageData } from "../model/types";
 import type { Preset } from "../presets/types";
 import { loadRegularFaces } from "../fonts/load";
 import { fontMeasurer } from "../fonts/metrics";
@@ -41,19 +43,28 @@ export interface ExportResult {
   substitutions: string[];
 }
 
-export async function exportNote(app: App, file: TFile, options: ExportOptions): Promise<ExportResult> {
-  const { format, pdfEngine, preset, imageSizing, destination } = options;
-  const builtin = format === "pdf" && pdfEngine === "builtin";
-  const startedAt = performance.now();
-  const stage = (name: string) => {
-    console.debug(`Z-Exporter: ${name} (${Math.round(performance.now() - startedAt)} ms)`);
-    options.onStage?.(name);
-  };
+export interface PreparedNote {
+  model: DocumentModel;
+  /** Sources of pictures that could not be loaded and were left out. */
+  missingImages: string[];
+}
+
+/**
+ * Renders a note in a column as wide as the page's text and turns it into the document model,
+ * with every picture loaded. Pictures in formats outside `keep` are converted to PNG.
+ */
+export async function prepareNote(
+  app: App,
+  file: TFile,
+  textWidth: number,
+  keep: ReadonlySet<ImageData["type"]>,
+  stage: (name: string) => void = () => {},
+): Promise<PreparedNote> {
   const content = await app.vault.cachedRead(file);
   const markdown = content.slice(getFrontMatterInfo(content).contentStart);
 
   stage("rendering the note");
-  const rendered = await renderNote(app, markdown, file.path, textWidthPoints(preset));
+  const rendered = await renderNote(app, markdown, file.path, textWidth);
   let blocks;
   try {
     blocks = walkBlocks(rendered.root);
@@ -62,11 +73,22 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   }
 
   stage("loading pictures");
+  const missingImages = await loadImages(app, blocks, textWidth, keep);
+  return { model: { title: file.basename, blocks }, missingImages };
+}
+
+export async function exportNote(app: App, file: TFile, options: ExportOptions): Promise<ExportResult> {
+  const { format, pdfEngine, preset, imageSizing, destination } = options;
+  const builtin = format === "pdf" && pdfEngine === "builtin";
+  const startedAt = performance.now();
+  const stage = (name: string) => {
+    console.debug(`Z-Exporter: ${name} (${Math.round(performance.now() - startedAt)} ms)`);
+    options.onStage?.(name);
+  };
   // The built-in PDF writer embeds PNG and JPEG; Word also takes GIF and BMP as they are.
-  const keep = new Set<"png" | "jpg" | "gif" | "bmp">(builtin ? ["png", "jpg"] : ["png", "jpg", "gif", "bmp"]);
-  const missingImages = await loadImages(app, blocks, textWidthPoints(preset), keep);
+  const keep = new Set<ImageData["type"]>(builtin ? ["png", "jpg"] : ["png", "jpg", "gif", "bmp"]);
+  const { model, missingImages } = await prepareNote(app, file, textWidthPoints(preset), keep, stage);
   const substitutions: string[] = [];
-  const model = { title: file.basename, blocks };
   // List markers are measured with the installed font files, as Word measures them; a family that
   // isn't installed falls back to the browser's measurement.
   const fonts = await loadRegularFaces([preset.fonts.body]);
