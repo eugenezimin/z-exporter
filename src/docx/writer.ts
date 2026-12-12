@@ -1,18 +1,51 @@
 // Writes the intermediate model as a .docx using the styles and numbering compiled from a preset.
 
 import {
+  AlignmentType,
   Document,
   ExternalHyperlink,
   HeadingLevel as DocxHeadingLevel,
+  ImageRun,
   Packer,
   Paragraph,
   ShadingType,
+  Table,
+  TableCell,
+  TableLayoutType,
+  TableRow,
   TextRun,
+  WidthType,
   type INumberingOptions,
   type ParagraphChild,
 } from "docx";
-import { bulletLevels, compilePage, compileStyles, listContinuationIndent, orderedLevels, STYLE_IDS } from "../compile/word";
-import type { Block, DocumentModel, HeadingLevel, Inline, List, TextRun as ModelTextRun } from "../model/types";
+import {
+  atLeastLine,
+  border,
+  bulletLevels,
+  cellMargins,
+  compilePage,
+  compileStyles,
+  listContinuationIndent,
+  orderedLevels,
+  ruleParagraph,
+  spacerParagraph,
+  STYLE_IDS,
+  textWidthPoints,
+  twips,
+} from "../compile/word";
+import type {
+  Block,
+  CellAlignment,
+  CodeBlock,
+  DocumentModel,
+  HeadingLevel,
+  Image,
+  Inline,
+  List,
+  Table as ModelTable,
+  TableCell as ModelTableCell,
+  TextRun as ModelTextRun,
+} from "../model/types";
 import { resolveColor } from "../presets/colors";
 import type { Preset } from "../presets/types";
 
@@ -25,7 +58,17 @@ const HEADINGS: Record<HeadingLevel, (typeof DocxHeadingLevel)[keyof typeof Docx
   6: DocxHeadingLevel.HEADING_6,
 };
 
+const ALIGNMENT: Record<CellAlignment, (typeof AlignmentType)[keyof typeof AlignmentType]> = {
+  left: AlignmentType.LEFT,
+  center: AlignmentType.CENTER,
+  right: AlignmentType.RIGHT,
+};
+
+/** docx sizes pictures in pixels at 96 per inch. */
+const PT_TO_PX = 96 / 72;
+
 type NumberingConfig = INumberingOptions["config"][number];
+type BodyChild = Paragraph | Table;
 
 /** Where a list paragraph sits: which numbering it uses and how deep it's nested. */
 interface ListContext {
@@ -33,10 +76,20 @@ interface ListContext {
   level: number;
 }
 
+/** Inline content is laid out in a box this wide, in points, with this text size and line height. */
+interface InlineBox {
+  width: number;
+  size: number;
+  lineHeight: number;
+}
+
 class Writer {
   private readonly numbering: NumberingConfig[] = [];
+  private readonly textWidth: number;
 
-  constructor(private readonly preset: Preset) {}
+  constructor(private readonly preset: Preset) {
+    this.textWidth = textWidthPoints(preset);
+  }
 
   document(model: DocumentModel): Document {
     const children = model.blocks.flatMap((block) => this.block(block, undefined));
@@ -48,25 +101,48 @@ class Writer {
     });
   }
 
-  private block(block: Block, list: ListContext | undefined): Paragraph[] {
+  private block(block: Block, list: ListContext | undefined): BodyChild[] {
     switch (block.kind) {
       case "heading":
-        return [new Paragraph({ heading: HEADINGS[block.level], children: this.inlines(block.content) })];
+        return [new Paragraph({ heading: HEADINGS[block.level], children: this.inlines(block.content, this.bodyBox()) })];
       case "paragraph":
-        return [
-          new Paragraph({
-            children: this.inlines(block.content),
-            ...(list ? { style: STYLE_IDS.listParagraph, indent: listContinuationIndent(this.preset, list.level) } : {}),
-          }),
-        ];
+        return [this.paragraph(block.content, list)];
       case "list":
         return this.list(block, list);
-      default:
-        return [];
+      case "code":
+        return this.code(block, list);
+      case "rule":
+        return [new Paragraph(ruleParagraph(this.preset))];
+      case "table":
+        return this.table(block, list);
     }
   }
 
-  private list(list: List, parent: ListContext | undefined): Paragraph[] {
+  private bodyBox(indent = 0): InlineBox {
+    return { width: this.textWidth - indent, size: this.preset.body.size, lineHeight: this.preset.body.lineHeight };
+  }
+
+  private paragraph(content: Inline[], list: ListContext | undefined): Paragraph {
+    const indent = list ? listContinuationIndent(this.preset, list.level) : undefined;
+    const box = this.bodyBox(indent ? indent.left / 20 : 0);
+    return new Paragraph({
+      children: this.inlines(content, box),
+      ...(list ? { style: STYLE_IDS.listParagraph, indent } : {}),
+      ...this.pictureLayout(content, box),
+    });
+  }
+
+  /** Paragraphs holding pictures need room to grow, and a lone picture follows the preset alignment. */
+  private pictureLayout(content: Inline[], box: InlineBox) {
+    if (!content.some((inline) => inline.kind === "image")) return {};
+    const onlyPictures = content.every((inline) => inline.kind === "image" || inline.kind === "break");
+    return {
+      spacing: atLeastLine(box.size, box.lineHeight),
+      ...(onlyPictures && this.preset.image.align === "center" ? { alignment: AlignmentType.CENTER } : {}),
+    };
+  }
+
+  private list(list: List, parent: ListContext | undefined): BodyChild[] {
     // Every list gets its own numbering so that ordered lists restart and keep their start number.
     const reference = `list-${this.numbering.length + 1}`;
     this.numbering.push({
@@ -74,6 +150,7 @@ class Writer {
       levels: list.ordered ? orderedLevels(this.preset, list.start) : bulletLevels(this.preset),
     });
     const context: ListContext = { reference, level: parent ? parent.level + 1 : 0 };
+    const box = this.bodyBox(listContinuationIndent(this.preset, context.level).left / 20);
 
     return list.items.flatMap((item) => {
       const [first, ...rest] = item.blocks;
@@ -81,21 +158,121 @@ class Writer {
       const head = new Paragraph({
         style: STYLE_IDS.listParagraph,
         numbering: { reference, level: context.level },
-        children: this.inlines(marker),
+        children: this.inlines(marker, box),
+        ...this.pictureLayout(marker, box),
       });
       const remaining = first?.kind === "paragraph" ? rest : item.blocks;
       return [head, ...remaining.flatMap((block) => this.block(block, context))];
     });
   }
 
-  private inlines(inlines: Inline[]): ParagraphChild[] {
+  /** Left offset and available width for a block-level box, which moves right inside list items. */
+  private blockFrame(list: ListContext | undefined): { indent: number; width: number } {
+    const indent = list ? listContinuationIndent(this.preset, list.level).left / 20 : 0;
+    return { indent, width: this.textWidth - indent };
+  }
+
+  private code(block: CodeBlock, list: ListContext | undefined): BodyChild[] {
+    const { codeBlock } = this.preset;
+    const frame = this.blockFrame(list);
+    const line = border(this.preset, codeBlock.border, codeBlock.borderWidth);
+    const table = new Table({
+      width: { size: twips(frame.width), type: WidthType.DXA },
+      columnWidths: [twips(frame.width)],
+      layout: TableLayoutType.FIXED,
+      indent: { size: twips(frame.indent), type: WidthType.DXA },
+      borders: { top: line, bottom: line, left: line, right: line },
+      rows: [
+        new TableRow({
+          cantSplit: false,
+          children: [
+            new TableCell({
+              width: { size: twips(frame.width), type: WidthType.DXA },
+              margins: cellMargins(codeBlock.padding),
+              shading: { type: ShadingType.CLEAR, color: "auto", fill: resolveColor(this.preset, codeBlock.background) },
+              children: block.lines.map(
+                (text) => new Paragraph({ style: STYLE_IDS.codeBlock, children: [new TextRun({ text })] }),
+              ),
+            }),
+          ],
+        }),
+      ],
+    });
+    return [table, new Paragraph(spacerParagraph(codeBlock.spaceAfter))];
+  }
+
+  private table(block: ModelTable, list: ListContext | undefined): BodyChild[] {
+    const { table } = this.preset;
+    const frame = this.blockFrame(list);
+    const widths = this.columnWidths(block, frame.width);
+    const line = border(this.preset, table.border, table.borderWidth);
+    const headerFill = resolveColor(this.preset, table.headerBackground);
+
+    const row = (cells: ModelTableCell[], header: boolean) =>
+      new TableRow({
+        tableHeader: header,
+        children: widths.map((width, column) =>
+          this.tableCell(cells[column], width, block.align[column], header ? headerFill : undefined),
+        ),
+      });
+
+    const result = new Table({
+      width: { size: twips(widths.reduce((sum, width) => sum + width, 0)), type: WidthType.DXA },
+      columnWidths: widths.map(twips),
+      layout: TableLayoutType.FIXED,
+      indent: { size: twips(frame.indent), type: WidthType.DXA },
+      margins: cellMargins(table.cellPadding),
+      borders: { top: line, bottom: line, left: line, right: line, insideHorizontal: line, insideVertical: line },
+      rows: [row(block.header, true), ...block.rows.map((cells) => row(cells, false))],
+    });
+    return [result, new Paragraph(spacerParagraph(table.spaceAfter))];
+  }
+
+  /** Rendered widths when the layout gave them, scaled down to fit; otherwise equal columns. */
+  private columnWidths(block: ModelTable, available: number): number[] {
+    const count = Math.max(block.header.length, ...block.rows.map((cells) => cells.length), 1);
+    const measured = block.columnWidths.length === count ? block.columnWidths : [];
+    if (measured.length === 0) return Array.from({ length: count }, () => available / count);
+    const total = measured.reduce((sum, width) => sum + width, 0);
+    return total > available ? measured.map((width) => (width * available) / total) : measured;
+  }
+
+  private tableCell(
+    cell: ModelTableCell | undefined,
+    width: number,
+    align: CellAlignment | undefined,
+    headerFill: string | undefined,
+  ): TableCell {
+    const { table } = this.preset;
+    const content = cell?.content ?? [];
+    const box: InlineBox = { width: width - 2 * table.cellPadding[1], size: table.size, lineHeight: table.lineHeight };
+    const emphasized = headerFill !== undefined && table.headerBold;
+    return new TableCell({
+      width: { size: twips(width), type: WidthType.DXA },
+      ...(headerFill ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: headerFill } } : {}),
+      children: [
+        new Paragraph({
+          style: STYLE_IDS.tableText,
+          ...(align ? { alignment: ALIGNMENT[align] } : {}),
+          children: this.inlines(
+            emphasized ? content.map((inline) => (inline.kind === "text" ? { ...inline, marks: { ...inline.marks, bold: true } } : inline)) : content,
+            box,
+          ),
+          ...this.pictureLayout(content, box),
+        }),
+      ],
+    });
+  }
+
+  private inlines(inlines: Inline[], box: InlineBox): ParagraphChild[] {
     const children: ParagraphChild[] = [];
     let index = 0;
     while (index < inlines.length) {
       const inline = inlines[index]!;
       const href = inline.kind === "text" ? inline.marks.href : undefined;
       if (href === undefined) {
-        children.push(this.run(inline));
+        const child = this.run(inline, box);
+        if (child) children.push(child);
         index += 1;
         continue;
       }
@@ -104,7 +281,7 @@ class Writer {
       while (index < inlines.length) {
         const next = inlines[index]!;
         if (next.kind !== "text" || next.marks.href !== href) break;
-        runs.push(this.run(next));
+        runs.push(new TextRun({ text: next.text, ...this.runFormatting(next) }));
         index += 1;
       }
       children.push(new ExternalHyperlink({ link: href, children: runs }));
@@ -112,10 +289,30 @@ class Writer {
     return children;
   }
 
-  private run(inline: Inline): TextRun {
-    if (inline.kind === "break") return new TextRun({ break: 1 });
-    if (inline.kind === "image") return new TextRun({ text: "" });
-    return new TextRun({ text: inline.text, ...this.runFormatting(inline) });
+  private run(inline: Inline, box: InlineBox): ParagraphChild | undefined {
+    switch (inline.kind) {
+      case "break":
+        return new TextRun({ break: 1 });
+      case "image":
+        return this.picture(inline, box);
+      case "text":
+        return new TextRun({ text: inline.text, ...this.runFormatting(inline) });
+    }
+  }
+
+  /** Keeps the rendered size, shrinking proportionally when the picture is wider than its box. */
+  private picture(image: Image, box: InlineBox): ImageRun | undefined {
+    if (!image.data || image.width <= 0 || image.height <= 0) return undefined;
+    const scale = Math.min(1, box.width / image.width);
+    return new ImageRun({
+      type: image.data.type,
+      data: image.data.bytes,
+      transformation: {
+        width: Math.round(image.width * scale * PT_TO_PX),
+        height: Math.round(image.height * scale * PT_TO_PX),
+      },
+      altText: { name: image.alt || "Image", description: image.alt, title: image.alt },
+    });
   }
 
   private runFormatting({ marks }: ModelTextRun) {
