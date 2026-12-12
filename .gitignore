@@ -3,4 +3,4 @@ main.js
 *.docx
 .DS_Store
 coverage/
-docs/PLAN.md
+docs/
