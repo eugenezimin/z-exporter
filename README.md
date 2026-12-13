@@ -28,6 +28,8 @@ Run "Z-Exporter: Export current note to Word or PDF…" from the command palette
 
 <p align="center"><img src="./images/export-dialog.png" alt="The export dialog with a preview of the pages beside the format, preset, picture, alignment, page, font and destination choices" width="720"></p>
 
+<p align="center"><img src="./images/preview-enlarged.png" alt="The enlarged preview, titled with the note and the page in view, showing the first page large enough to read" width="560"></p>
+
 The plugin runs on desktop only.
 
 ## Network and file access
