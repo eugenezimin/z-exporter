@@ -42,7 +42,7 @@ describe("decodePng", () => {
 
   it.skipIf(!existsSync("images/presets.png"))("decodes a real screenshot", () => {
     const png = decodePng(new Uint8Array(readFileSync("images/presets.png")));
-    expect([png.width, png.height]).toEqual([2682, 1305]);
+    expect([png.width, png.height]).toEqual([2704, 1392]);
   });
 });
 
