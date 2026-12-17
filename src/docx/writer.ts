@@ -28,6 +28,7 @@ import {
   ruleParagraph,
   spacerParagraph,
   STYLE_IDS,
+  syntaxStyleId,
   textWidthPoints,
   twips,
 } from "../compile/word";
@@ -223,7 +224,10 @@ class Writer {
               shading: { type: ShadingType.CLEAR, color: "auto", fill: resolveColor(this.preset, codeBlock.background) },
               children: block.lines.map(
                 (spans) =>
-                  new Paragraph({ style: STYLE_IDS.codeBlock, children: spans.map(({ text }) => new TextRun({ text })) }),
+                  new Paragraph({
+                    style: STYLE_IDS.codeBlock,
+                    children: spans.map(({ text, token }) => new TextRun(token ? { text, style: syntaxStyleId(token) } : { text })),
+                  }),
               ),
             }),
           ],

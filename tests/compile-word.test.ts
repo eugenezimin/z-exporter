@@ -60,6 +60,13 @@ describe("compileStyles", () => {
     const code = styles.characterStyles?.find((s) => s.id === "InlineCode");
     expect(code?.run).toMatchObject({ font: "Courier New", size: 20, shading: { fill: "EFF1F3" } });
   });
+
+  it("defines a character style per syntax token in the preset's colors", () => {
+    const syntax = styles.characterStyles?.filter((s) => s.id.startsWith("Code"));
+    expect(syntax).toHaveLength(Object.keys(PLAIN.codeBlock.syntax).length);
+    expect(syntax?.find((s) => s.id === "CodeKeyword")).toMatchObject({ name: "Code Keyword", run: { color: "CF222E" } });
+    expect(syntax?.find((s) => s.id === "CodeComment")?.run).toEqual({ color: "5F6873" });
+  });
 });
 
 describe("list numbering", () => {

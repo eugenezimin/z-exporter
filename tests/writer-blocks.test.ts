@@ -28,6 +28,12 @@ describe("code blocks", () => {
     expect(xml).toContain('<w:t xml:space="preserve">    indented</w:t>');
   });
 
+  it("give syntax tokens their character style and leave other code in the block style", async () => {
+    const { xml } = await bodyOf([{ kind: "code", language: "js", lines: [[{ text: "let", token: "keyword" }, { text: " x" }]] }]);
+    expect(xml).toMatch(/<w:r><w:rPr><w:rStyle w:val="CodeKeyword"\/><\/w:rPr><w:t xml:space="preserve">let<\/w:t><\/w:r>/);
+    expect(xml).toMatch(/<w:r><w:t xml:space="preserve"> x<\/w:t><\/w:r>/);
+  });
+
   it("are followed by a spacer as tall as the preset gap", async () => {
     const { xml } = await bodyOf([{ kind: "code", language: "", lines: [[{ text: "x" }]] }]);
     expect(xml).toMatch(/<\/w:tbl><w:p><w:pPr><w:spacing [^>]*w:line="200" w:lineRule="exact"\/>/);

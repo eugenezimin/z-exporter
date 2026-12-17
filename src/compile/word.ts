@@ -18,6 +18,7 @@ import {
 import { resolveColor } from "../presets/colors";
 import { PAPER_SIZES, pageTwips } from "../presets/page";
 import type { ListGeometry } from "../layout/lists";
+import type { SyntaxToken } from "../model/types";
 import type { ColorRef, HeadingStyle, Preset } from "../presets/types";
 
 export const STYLE_IDS = {
@@ -28,6 +29,11 @@ export const STYLE_IDS = {
   tableText: "TableText",
   tableHeader: "TableHeader",
 } as const;
+
+const capitalize = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** The character style that colors one kind of syntax token in code blocks, such as "CodeKeyword". */
+export const syntaxStyleId = (token: SyntaxToken): string => `Code${capitalize(token)}`;
 
 /** Word supports nine list levels. */
 const LIST_LEVELS = 9;
@@ -152,6 +158,13 @@ export function compileStyles(preset: Preset): IStylesOptions {
           underline: preset.link.underline ? {} : undefined,
         },
       },
+      // Named styles rather than direct colors, so a reader can recolor all comments, say, at once.
+      ...(Object.entries(preset.codeBlock.syntax) as [SyntaxToken, ColorRef][]).map(([token, color]) => ({
+        id: syntaxStyleId(token),
+        name: `Code ${capitalize(token)}`,
+        basedOn: "DefaultParagraphFont",
+        run: { color: resolveColor(preset, color) },
+      })),
     ],
   };
 }
