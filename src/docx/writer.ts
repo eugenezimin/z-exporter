@@ -222,7 +222,8 @@ class Writer {
               margins: cellMargins(codeBlock.padding),
               shading: { type: ShadingType.CLEAR, color: "auto", fill: resolveColor(this.preset, codeBlock.background) },
               children: block.lines.map(
-                (text) => new Paragraph({ style: STYLE_IDS.codeBlock, children: [new TextRun({ text })] }),
+                (spans) =>
+                  new Paragraph({ style: STYLE_IDS.codeBlock, children: spans.map(({ text }) => new TextRun({ text })) }),
               ),
             }),
           ],

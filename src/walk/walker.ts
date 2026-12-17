@@ -5,6 +5,7 @@ import type {
   Block,
   CellAlignment,
   CodeBlock,
+  CodeSpan,
   HeadingLevel,
   Image,
   Inline,
@@ -115,9 +116,34 @@ function walkCode(pre: Element): CodeBlock {
   // Prism's token spans and Obsidian's copy button live inside <pre>; only the <code> text matters.
   const code = pre.querySelector("code") ?? pre;
   const language = /(?:^|\s)language-(\S+)/.exec(code.className)?.[1] ?? "";
-  const lines = (code.textContent ?? "").replace(/\t/g, "    ").split("\n");
-  if (lines.length > 1 && lines.at(-1) === "") lines.pop();
+  const lines: CodeSpan[][] = [[]];
+  walkCodeText(code, lines);
+  if (lines.length > 1 && lines.at(-1)!.length === 0) lines.pop();
   return { kind: "code", language, lines };
+}
+
+/** Appends the text under `node` to `lines`, starting a new line at every newline. */
+function walkCodeText(node: Node, lines: CodeSpan[][]): void {
+  for (const child of Array.from(node.childNodes)) {
+    if (child.nodeType === 3) {
+      (child.textContent ?? "")
+        .replace(/\t/g, "    ")
+        .split("\n")
+        .forEach((text, index) => {
+          if (index > 0) lines.push([]);
+          if (text !== "") appendCodeSpan(lines.at(-1)!, { text });
+        });
+    } else if (isElement(child) && !isIgnored(child)) {
+      walkCodeText(child, lines);
+    }
+  }
+}
+
+/** Adds a span to a line, joining it to the previous span when both look the same. */
+function appendCodeSpan(line: CodeSpan[], span: CodeSpan): void {
+  const previous = line.at(-1);
+  if (previous && previous.token === span.token) previous.text += span.text;
+  else line.push(span);
 }
 
 function walkTable(table: Element): Table {

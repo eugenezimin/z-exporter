@@ -20,7 +20,7 @@ async function bodyOf(blocks: Block[], preset: Preset = PLAIN, options: WriteOpt
 
 describe("code blocks", () => {
   it("become a shaded, bordered one-cell table with one paragraph per line", async () => {
-    const { xml } = await bodyOf([{ kind: "code", language: "md", lines: ["# Title", "    indented", ""] }]);
+    const { xml } = await bodyOf([{ kind: "code", language: "md", lines: [[{ text: "# Title" }], [{ text: "    indented" }], []] }]);
     expect(xml.match(/<w:tc>/g)).toHaveLength(1);
     expect(xml).toMatch(/<w:shd [^>]*w:fill="F6F8FA"/);
     expect(xml).toMatch(/<w:top w:val="single" w:color="D0D7DE" w:sz="6"\/>/);
@@ -29,7 +29,7 @@ describe("code blocks", () => {
   });
 
   it("are followed by a spacer as tall as the preset gap", async () => {
-    const { xml } = await bodyOf([{ kind: "code", language: "", lines: ["x"] }]);
+    const { xml } = await bodyOf([{ kind: "code", language: "", lines: [[{ text: "x" }]] }]);
     expect(xml).toMatch(/<\/w:tbl><w:p><w:pPr><w:spacing [^>]*w:line="200" w:lineRule="exact"\/>/);
   });
 });

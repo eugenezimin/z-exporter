@@ -65,7 +65,7 @@ describe("layoutDocument", () => {
   });
 
   it("puts code in a shaded, bordered box followed by the preset's spacer", () => {
-    const page = layout([{ kind: "code", language: "", lines: ["one", "two"] }, paragraph("after")]).pages[0]!;
+    const page = layout([{ kind: "code", language: "", lines: [[{ text: "one" }], [{ text: "two" }]] }, paragraph("after")]).pages[0]!;
     const box = page.items.find((item) => item.kind === "rect");
     // Two 13.775 pt lines (9.5 pt at 1.45) and 8 pt of padding above and below.
     expect(box).toMatchObject({ x: 72, y: 72, width: expect.closeTo(451.3, 6), color: "F6F8FA" });

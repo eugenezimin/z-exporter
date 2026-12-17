@@ -203,8 +203,14 @@ class DocumentLayout {
     const [padY, padX] = codeBlock.padding;
     const base: BaseStyle = { family: fonts.mono, bold: false, italic: false, size: codeBlock.size, color: this.color(codeBlock.color) };
     const lineHeight = codeBlock.size * codeBlock.lineHeight;
-    const lines = block.lines.flatMap((text) =>
-      this.lines(text ? [{ kind: "text", text, marks: {} }] : [], base, width - 2 * padX, lineHeight, "left"),
+    const lines = block.lines.flatMap((spans) =>
+      this.lines(
+        spans.map(({ text }) => ({ kind: "text", text, marks: {} })),
+        base,
+        width - 2 * padX,
+        lineHeight,
+        "left",
+      ),
     );
     const background = this.color(codeBlock.background);
     const border = { width: codeBlock.borderWidth, color: this.color(codeBlock.border) };

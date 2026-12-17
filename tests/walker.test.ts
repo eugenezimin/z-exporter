@@ -113,7 +113,9 @@ describe("walkBlocks", () => {
 | a |	b |
     indented
 </code><button class="copy-code-button">Copy</button></pre></div>`);
-    expect(blocks).toEqual([{ kind: "code", language: "markdown", lines: ["# Title", "| a |    b |", "    indented"] }]);
+    expect(blocks).toEqual([
+      { kind: "code", language: "markdown", lines: [[{ text: "# Title" }], [{ text: "| a |    b |" }], [{ text: "    indented" }]] },
+    ]);
   });
 
   it("reads tables with header, alignment and cell formatting", () => {

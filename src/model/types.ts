@@ -87,11 +87,17 @@ export type SyntaxToken =
   | "inserted"
   | "deleted";
 
+/** A stretch of source code within one line, colored as its token when it has one. */
+export interface CodeSpan {
+  text: string;
+  token?: SyntaxToken;
+}
+
 export interface CodeBlock {
   kind: "code";
   language: string;
-  /** Source lines with their whitespace kept exactly. */
-  lines: string[];
+  /** Source lines with their whitespace kept exactly, each split into spans; an empty line has none. */
+  lines: CodeSpan[][];
 }
 
 export interface ThematicBreak {

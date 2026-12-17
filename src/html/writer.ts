@@ -125,7 +125,9 @@ class HtmlWriter {
 
   private code(block: CodeBlock, list: ListGeometry | undefined): string {
     const frame = this.frame(list);
-    const lines = block.lines.map((line) => `<div class="wx-codeline">${escapeHtml(line) || ZERO_WIDTH_SPACE}</div>`);
+    const lines = block.lines.map(
+      (spans) => `<div class="wx-codeline">${spans.map(({ text }) => escapeHtml(text)).join("") || ZERO_WIDTH_SPACE}</div>`,
+    );
     return [
       `<div class="wx-codeblock" style="margin-left: ${pt(frame.indent)}; width: ${pt(frame.width)}">`,
       ...lines,

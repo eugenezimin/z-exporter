@@ -33,7 +33,7 @@ describe("built-in presets", () => {
     const blocks: Block[] = [
       { kind: "heading", level: 1, content: [text] },
       { kind: "list", ordered: true, start: 1, items: [{ blocks: [{ kind: "paragraph", content: [text] }] }] },
-      { kind: "code", language: "", lines: ["x"] },
+      { kind: "code", language: "", lines: [[{ text: "x" }]] },
       { kind: "rule" },
       { kind: "table", align: [undefined], columnWidths: [], header: [{ content: [text] }], rows: [[{ content: [text] }]] },
     ];
