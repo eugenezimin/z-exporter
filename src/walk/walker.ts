@@ -11,6 +11,7 @@ import type {
   Inline,
   ListItem,
   Marks,
+  SyntaxToken,
   Table,
   TableCell,
 } from "../model/types";
@@ -42,6 +43,52 @@ const BLOCK_TAGS = new Set([
   "HR",
   "TABLE",
   ...Object.keys(HEADING_TAGS),
+]);
+
+/**
+ * Prism's token names folded into the kinds a preset colors. Null marks text that is code again,
+ * such as an interpolation inside a template string; names not listed here, like punctuation and
+ * operators, take the color of the token around them.
+ */
+const PRISM_TOKENS = new Map<string, SyntaxToken | null>([
+  ["comment", "comment"],
+  ["prolog", "comment"],
+  ["doctype", "comment"],
+  ["cdata", "comment"],
+  ["keyword", "keyword"],
+  ["atrule", "keyword"],
+  ["rule", "keyword"],
+  ["important", "keyword"],
+  ["directive", "keyword"],
+  ["macro", "keyword"],
+  ["title", "keyword"],
+  ["string", "string"],
+  ["char", "string"],
+  ["attr-value", "string"],
+  ["regex", "string"],
+  ["url", "string"],
+  ["number", "number"],
+  ["boolean", "number"],
+  ["constant", "number"],
+  ["symbol", "number"],
+  ["entity", "number"],
+  ["function", "function"],
+  ["function-name", "function"],
+  ["decorator", "function"],
+  ["annotation", "function"],
+  ["class-name", "type"],
+  ["builtin", "type"],
+  ["namespace", "type"],
+  ["tag", "tag"],
+  ["selector", "tag"],
+  ["attr-name", "attribute"],
+  ["property", "attribute"],
+  ["key", "attribute"],
+  ["variable", "variable"],
+  ["parameter", "variable"],
+  ["inserted", "inserted"],
+  ["deleted", "deleted"],
+  ["interpolation", null],
 ]);
 
 /** CSS pixels to points. The render container is sized in points, so its pixels convert back exactly. */
@@ -117,13 +164,16 @@ function walkCode(pre: Element): CodeBlock {
   const code = pre.querySelector("code") ?? pre;
   const language = /(?:^|\s)language-(\S+)/.exec(code.className)?.[1] ?? "";
   const lines: CodeSpan[][] = [[]];
-  walkCodeText(code, lines);
+  walkCodeText(code, undefined, lines);
   if (lines.length > 1 && lines.at(-1)!.length === 0) lines.pop();
   return { kind: "code", language, lines };
 }
 
-/** Appends the text under `node` to `lines`, starting a new line at every newline. */
-function walkCodeText(node: Node, lines: CodeSpan[][]): void {
+/**
+ * Appends the text under `node` to `lines`, starting a new line at every newline. Each piece of
+ * text carries the token of the innermost Prism span around it that names one.
+ */
+function walkCodeText(node: Node, token: SyntaxToken | undefined, lines: CodeSpan[][]): void {
   for (const child of Array.from(node.childNodes)) {
     if (child.nodeType === 3) {
       (child.textContent ?? "")
@@ -131,12 +181,21 @@ function walkCodeText(node: Node, lines: CodeSpan[][]): void {
         .split("\n")
         .forEach((text, index) => {
           if (index > 0) lines.push([]);
-          if (text !== "") appendCodeSpan(lines.at(-1)!, { text });
+          if (text !== "") appendCodeSpan(lines.at(-1)!, token ? { text, token } : { text });
         });
     } else if (isElement(child) && !isIgnored(child)) {
-      walkCodeText(child, lines);
+      walkCodeText(child, prismToken(child, token), lines);
     }
   }
+}
+
+/** The token a Prism span names, or the enclosing token when it names none or isn't a Prism span. */
+function prismToken(el: Element, enclosing: SyntaxToken | undefined): SyntaxToken | undefined {
+  if (!el.classList.contains("token")) return enclosing;
+  for (const name of Array.from(el.classList)) {
+    if (PRISM_TOKENS.has(name)) return PRISM_TOKENS.get(name) ?? undefined;
+  }
+  return enclosing;
 }
 
 /** Adds a span to a line, joining it to the previous span when both look the same. */

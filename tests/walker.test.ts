@@ -108,14 +108,55 @@ describe("walkBlocks", () => {
     expect(walk(`<div class="el-hr"><hr></div>`)).toEqual([{ kind: "rule" }]);
   });
 
-  it("keeps code block lines exactly and ignores Prism spans and the copy button", () => {
+  it("keeps code block lines exactly and ignores the copy button", () => {
     const blocks = walk(`<div class="el-pre"><pre class="language-markdown"><code class="language-markdown is-loaded"><span class="token title"># Title</span>
 | a |	b |
     indented
 </code><button class="copy-code-button">Copy</button></pre></div>`);
     expect(blocks).toEqual([
-      { kind: "code", language: "markdown", lines: [[{ text: "# Title" }], [{ text: "| a |    b |" }], [{ text: "    indented" }]] },
+      {
+        kind: "code",
+        language: "markdown",
+        lines: [[{ text: "# Title", token: "keyword" }], [{ text: "| a |    b |" }], [{ text: "    indented" }]],
+      },
     ]);
+  });
+
+  it("colors code by the innermost Prism token, letting punctuation take the token around it", () => {
+    const [block] = walk(`<pre><code class="language-js"><span class="token keyword">const</span> s <span class="token operator">=</span> <span class="token template-string"><span class="token string">\`a </span><span class="token interpolation"><span class="token interpolation-punctuation punctuation">\${</span>x<span class="token interpolation-punctuation punctuation">}</span></span><span class="token string">\`</span></span><span class="token punctuation">;</span></code></pre>`);
+    expect(block).toEqual({
+      kind: "code",
+      language: "js",
+      lines: [
+        [
+          { text: "const", token: "keyword" },
+          { text: " s = " },
+          { text: "`a ", token: "string" },
+          { text: "\${x}" },
+          { text: "`", token: "string" },
+          { text: ";" },
+        ],
+      ],
+    });
+  });
+
+  it("carries a token across the lines it spans and ignores spans that aren't Prism's", () => {
+    const [block] = walk(`<pre><code class="language-html"><span class="token comment">&lt;!-- one
+two --&gt;</span>
+<span class="token tag"><span class="token tag"><span class="token punctuation">&lt;</span>a</span> <span class="token attr-name">href</span><span class="token attr-value"><span class="token punctuation attr-equals">=</span><span class="token punctuation">"</span>x<span class="token punctuation">"</span></span><span class="token punctuation">&gt;</span></span><span class="tag">#t</span></code></pre>`);
+    expect(block).toMatchObject({
+      lines: [
+        [{ text: "<!-- one", token: "comment" }],
+        [{ text: "two -->", token: "comment" }],
+        [
+          { text: "<a ", token: "tag" },
+          { text: "href", token: "attribute" },
+          { text: '="x"', token: "string" },
+          { text: ">", token: "tag" },
+          { text: "#t" },
+        ],
+      ],
+    });
   });
 
   it("reads tables with header, alignment and cell formatting", () => {
