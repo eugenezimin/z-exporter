@@ -21,7 +21,7 @@ const model: DocumentModel = {
     { kind: "paragraph", content: [text("a "), text("b", { bold: true, italic: true }), text(" "), text("x  y", { code: true }), { kind: "break" }, text("site", { href: "https://e.com/?a=1&b=2" })] },
     { kind: "list", ordered: true, start: 1, items: [...items.slice(0, 10), { blocks: [...items[10]!.blocks, { kind: "list", ordered: false, start: 1, items: [{ blocks: [{ kind: "paragraph", content: [text("nested")] }] }] }] }] },
     { kind: "paragraph", content: [picture] },
-    { kind: "code", language: "", lines: [[{ text: "  <tag>" }], []] },
+    { kind: "code", language: "", lines: [[{ text: "  " }, { text: "<tag>", token: "tag" }], []] },
     { kind: "rule" },
     { kind: "table", align: [undefined, "right"], columnWidths: [100, 300], header: [{ content: [text("H1")] }, { content: [text("H2")] }], rows: [[{ content: [text("c")] }]] },
   ],
@@ -66,6 +66,11 @@ describe("writeHtml", () => {
   it("keeps code lines exactly and gives empty lines a height", () => {
     const lines = [...doc.querySelectorAll(".wx-codeline")].map((line) => line.textContent);
     expect(lines).toEqual(["  <tag>", "​"]);
+  });
+
+  it("wraps syntax tokens in a span the CSS colors", () => {
+    expect(doc.querySelector(".wx-codeline > span.wx-syntax-tag")?.textContent).toBe("<tag>");
+    expect(doc.querySelector("style")?.textContent).toMatch(/\.wx-codeline \.wx-syntax-tag \{\s*color: #116329;/);
   });
 
   it("aligns table columns and repeats the header in thead", () => {

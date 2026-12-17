@@ -2,13 +2,13 @@
 // preset. It mirrors docx/writer.ts block for block and takes every size from the shared layout
 // code, so the PDF printed from this page matches the .docx.
 
-import { compileCss, pt } from "../compile/css";
+import { compileCss, pt, syntaxClass } from "../compile/css";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import { textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
 import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing, type PictureBox } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
-import type { Block, CodeBlock, DocumentModel, Image, Inline, List, Marks, Table, TableCell } from "../model/types";
+import type { Block, CodeBlock, CodeSpan, DocumentModel, Image, Inline, List, Marks, Table, TableCell } from "../model/types";
 import type { Preset } from "../presets/types";
 
 export interface HtmlOptions {
@@ -125,9 +125,9 @@ class HtmlWriter {
 
   private code(block: CodeBlock, list: ListGeometry | undefined): string {
     const frame = this.frame(list);
-    const lines = block.lines.map(
-      (spans) => `<div class="wx-codeline">${spans.map(({ text }) => escapeHtml(text)).join("") || ZERO_WIDTH_SPACE}</div>`,
-    );
+    const span = ({ text, token }: CodeSpan) =>
+      token ? `<span class="${syntaxClass(token)}">${escapeHtml(text)}</span>` : escapeHtml(text);
+    const lines = block.lines.map((spans) => `<div class="wx-codeline">${spans.map(span).join("") || ZERO_WIDTH_SPACE}</div>`);
     return [
       `<div class="wx-codeblock" style="margin-left: ${pt(frame.indent)}; width: ${pt(frame.width)}">`,
       ...lines,

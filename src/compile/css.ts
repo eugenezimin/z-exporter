@@ -1,6 +1,7 @@
 // Compiles a preset into CSS that lays a document out the way Word lays out the .docx compiled
 // from the same preset. Every rule here mirrors one in compile/word.ts.
 
+import type { SyntaxToken } from "../model/types";
 import { resolveColor } from "../presets/colors";
 import type { FontRole, HeadingStyle, Preset } from "../presets/types";
 import { pageSizePoints, textWidthPoints } from "./word";
@@ -35,6 +36,9 @@ const GENERIC_FAMILY: Record<FontRole, string> = { body: "sans-serif", heading: 
 
 /** Points with at most three decimals, which is finer than Word's twips. */
 export const pt = (points: number): string => `${Number(points.toFixed(3))}pt`;
+
+/** The class of a span holding one kind of syntax token in a code line. */
+export const syntaxClass = (token: SyntaxToken): string => `wx-syntax-${token}`;
 
 function color(preset: Preset, ref: string): string {
   return `#${resolveColor(preset, ref).toLowerCase()}`;
@@ -141,6 +145,9 @@ export function compileCss(preset: Preset): string {
       "overflow-wrap": "anywhere",
       "text-align": "left",
     }),
+    ...(Object.entries(codeBlock.syntax) as [SyntaxToken, string][]).map(([token, ref]) =>
+      rule(`.wx-doc .wx-codeline .${syntaxClass(token)}`, { color: color(preset, ref) }),
+    ),
     rule(".wx-doc .wx-rule > div", {
       "box-sizing": "content-box",
       height: pt(1),

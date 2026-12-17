@@ -78,6 +78,11 @@ describe.each(BUILTIN_PRESETS.map((preset) => [preset.name, preset] as const))("
     expect(points(line["line-height"])).toBeCloseTo(fromTwips(word.paragraph!.spacing!.line), 1);
   });
 
+  it.each(Object.keys(preset.codeBlock.syntax))("matches %s tokens in code blocks", (token) => {
+    const word = styles.characterStyles!.find((s) => s.id === `Code${token.charAt(0).toUpperCase()}${token.slice(1)}`)!.run!;
+    expect(rule(`.wx-doc .wx-codeline .wx-syntax-${token}`).color).toBe(`#${String(word.color).toLowerCase()}`);
+  });
+
   it("matches table text and headers", () => {
     const text = styles.paragraphStyles!.find((s) => s.id === "TableText")!;
     const header = styles.paragraphStyles!.find((s) => s.id === "TableHeader")!;
