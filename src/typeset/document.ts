@@ -12,7 +12,7 @@ import type { Preset } from "../presets/types";
 import { styleInlines, type BaseStyle } from "./inline-style";
 import { paginate, type FlowBlock, type Page, type PageItem, type Row } from "./paginate";
 import { layoutParagraph, type Strut } from "./paragraph";
-import type { Alignment, BaselineRule, FontSource, Line } from "./types";
+import type { Alignment, BaselineRule, FontSource, Line, StyledInline } from "./types";
 
 export interface DocumentLayoutOptions {
   imageSizing: ImageSizing;
@@ -100,6 +100,10 @@ class DocumentLayout {
   ): Line[] {
     const box = { width, height: pictureHeight };
     const styled = styleInlines(content, base, this.preset, (image, alone) => pictureSize(image, box, alone, this.options.imageSizing));
+    return this.styledLines(styled, base, width, lineHeight, align);
+  }
+
+  private styledLines(styled: StyledInline[], base: BaseStyle, width: number, lineHeight: number, align: Alignment): Line[] {
     return layoutParagraph(styled, { width, lineHeight, align, baseline: this.options.baseline }, this.fonts, this.strut(base));
   }
 
@@ -204,8 +208,12 @@ class DocumentLayout {
     const base: BaseStyle = { family: fonts.mono, bold: false, italic: false, size: codeBlock.size, color: this.color(codeBlock.color) };
     const lineHeight = codeBlock.size * codeBlock.lineHeight;
     const lines = block.lines.flatMap((spans) =>
-      this.lines(
-        spans.map(({ text }) => ({ kind: "text", text, marks: {} })),
+      this.styledLines(
+        spans.map(({ text, token }) => ({
+          kind: "text",
+          text,
+          style: { ...base, color: token ? this.color(codeBlock.syntax[token]) : base.color },
+        })),
         base,
         width - 2 * padX,
         lineHeight,

@@ -76,6 +76,15 @@ describe("layoutDocument", () => {
     expect(after.y).toBeCloseTo(72 + 2 * 13.775 + 16 + 10, 6);
   });
 
+  it("colors code tokens with the preset's syntax palette and leaves other code in the block color", () => {
+    const code: Block = { kind: "code", language: "js", lines: [[{ text: "let", token: "keyword" }, { text: " x" }]] };
+    const [line] = lines(layout([code]).pages[0]!.items);
+    expect(line!.line.fragments.map((fragment) => [(fragment as TextFragment).text, (fragment as TextFragment).color])).toEqual([
+      ["let", "CF222E"],
+      [" x", "1F2328"],
+    ]);
+  });
+
   it("draws a rule as a line with the preset's spacing", () => {
     const stroke = layout([{ kind: "rule" }]).pages[0]!.items.find((item) => item.kind === "stroke");
     expect(stroke).toMatchObject({ x1: 72, x2: 72 + 451.3, y1: 72 + 12 + 1 + 0.5, width: 1, color: "D0D7DE" });
