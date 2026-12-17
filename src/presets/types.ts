@@ -1,6 +1,8 @@
 // A preset describes the look of an exported document. Every length is in points and
 // every property is something Word can render, so the preview and the .docx can agree.
 
+import type { SyntaxToken } from "../model/types";
+
 /** A hex color such as "#1f2328", or the name of an entry in `Preset.colors`. */
 export type ColorRef = string;
 
@@ -79,6 +81,8 @@ export interface Preset {
     /** Vertical and horizontal padding inside the block. */
     padding: [number, number];
     spaceAfter: number;
+    /** Color of each kind of syntax token, chosen to read well on the block's background. */
+    syntax: Record<SyntaxToken, ColorRef>;
   };
   table: {
     /** "full" stretches every table across the text width, as Obsidian's reading view does. */

@@ -70,6 +70,23 @@ export interface List {
   items: ListItem[];
 }
 
+/**
+ * Kinds of source code token a preset colors in code blocks. Prism's many token names fold into
+ * these few, and text outside every token keeps the code block's own color.
+ */
+export type SyntaxToken =
+  | "comment"
+  | "keyword"
+  | "string"
+  | "number"
+  | "function"
+  | "type"
+  | "tag"
+  | "attribute"
+  | "variable"
+  | "inserted"
+  | "deleted";
+
 export interface CodeBlock {
   kind: "code";
   language: string;

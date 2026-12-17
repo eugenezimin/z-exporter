@@ -1,4 +1,22 @@
-import type { Preset } from "./types";
+import type { SyntaxToken } from "../model/types";
+import type { ColorRef, Preset } from "./types";
+
+// Syntax colors are written out per preset, each checked for contrast against its code block.
+
+/** GitHub's light code colors, with comments darkened to read on a grey block. */
+const GITHUB_LIGHT: Record<SyntaxToken, ColorRef> = {
+  comment: "#5f6873",
+  keyword: "#cf222e",
+  string: "#0a3069",
+  number: "#0550ae",
+  function: "#8250df",
+  type: "#953800",
+  tag: "#116329",
+  attribute: "#0550ae",
+  variable: "#953800",
+  inserted: "#116329",
+  deleted: "#82071e",
+};
 
 // Fonts that ship with both macOS and Windows, so the built-in preset travels well.
 export const PLAIN: Preset = {
@@ -38,6 +56,7 @@ export const PLAIN: Preset = {
     borderWidth: 0.75,
     padding: [8, 10],
     spaceAfter: 10,
+    syntax: GITHUB_LIGHT,
   },
   table: {
     width: "full",
@@ -93,6 +112,19 @@ const CLASSIC: Preset = {
     borderWidth: 0.5,
     padding: [8, 12],
     spaceAfter: 12,
+    syntax: {
+      comment: "#736d62",
+      keyword: "#8b2252",
+      string: "#2e6b30",
+      number: "#8a4b08",
+      function: "accent",
+      type: "#6b3fa0",
+      tag: "#8b2252",
+      attribute: "#8a4b08",
+      variable: "heading",
+      inserted: "#2e6b30",
+      deleted: "#9b1c1c",
+    },
   },
   table: {
     width: "full",
@@ -149,6 +181,19 @@ const REPORT: Preset = {
     borderWidth: 0.75,
     padding: [6, 8],
     spaceAfter: 8,
+    syntax: {
+      comment: "muted",
+      keyword: "heading",
+      string: "#a33a00",
+      number: "#7a3e9d",
+      function: "accent",
+      type: "#00756a",
+      tag: "heading",
+      attribute: "#7a3e9d",
+      variable: "#a33a00",
+      inserted: "#1a7f37",
+      deleted: "#b42318",
+    },
   },
   table: {
     width: "full",
@@ -206,6 +251,19 @@ const ACADEMIC: Preset = {
     borderWidth: 0.5,
     padding: [6, 8],
     spaceAfter: 10,
+    syntax: {
+      comment: "#5e5e5e",
+      keyword: "accent",
+      string: "#7a2e0e",
+      number: "#6a1b6a",
+      function: "#3d3d8f",
+      type: "#1d5c3a",
+      tag: "accent",
+      attribute: "#6a1b6a",
+      variable: "#3a3a3a",
+      inserted: "#1d5c3a",
+      deleted: "#8b1a1a",
+    },
   },
   table: {
     width: "full",
@@ -262,6 +320,19 @@ const MODERN: Preset = {
     borderWidth: 0.5,
     padding: [8, 10],
     spaceAfter: 10,
+    syntax: {
+      comment: "muted",
+      keyword: "#b0306a",
+      string: "#0b6b61",
+      number: "#a04a00",
+      function: "#3a55b4",
+      type: "#7a3fb0",
+      tag: "heading",
+      attribute: "#a04a00",
+      variable: "#3a55b4",
+      inserted: "#0b6b61",
+      deleted: "#b42318",
+    },
   },
   table: {
     width: "full",
@@ -321,6 +392,20 @@ const TECHNICAL: Preset = {
     borderWidth: 0.5,
     padding: [8, 10],
     spaceAfter: 10,
+    syntax: {
+      // GitHub's dark code colors, for the dark block.
+      comment: "#8b949e",
+      keyword: "#ff7b72",
+      string: "#a5d6ff",
+      number: "#79c0ff",
+      function: "#d2a8ff",
+      type: "#ffa657",
+      tag: "#7ee787",
+      attribute: "#79c0ff",
+      variable: "#ffa657",
+      inserted: "#7ee787",
+      deleted: "#ffa198",
+    },
   },
   table: {
     width: "full",
@@ -376,6 +461,7 @@ const COMPACT: Preset = {
     borderWidth: 0.5,
     padding: [5, 7],
     spaceAfter: 6,
+    syntax: GITHUB_LIGHT,
   },
   table: {
     width: "full",
