@@ -1,7 +1,7 @@
 // Renders a note with Obsidian's own renderer into an offscreen container, so wikilinks, callouts,
 // embeds and other plugins' post-processors produce exactly what reading view shows.
 
-import { Component, MarkdownRenderer, type App } from "obsidian";
+import { Component, loadPrism, MarkdownRenderer, type App } from "obsidian";
 
 /** Rendering is complete once the DOM has been quiet this long. */
 const QUIET_MS = 250;
@@ -9,6 +9,12 @@ const QUIET_MS = 250;
 const MAX_WAIT_MS = 5000;
 /** Upper bound for pictures to finish loading, after which they're measured as they are. */
 const IMAGE_WAIT_MS = 10000;
+
+/** The part of Prism the export uses to highlight code blocks. */
+interface Prism {
+  languages: Record<string, unknown>;
+  highlightElement(element: Element): void;
+}
 
 export interface RenderedNote {
   root: HTMLElement;
@@ -35,13 +41,25 @@ export async function renderNote(
   };
 
   try {
+    // Obsidian highlights code blocks with Prism, which it loads on first use. Loading it up front
+    // has the blocks highlighted before the render settles; without it, code exports uncolored.
+    const prism = (await loadPrism().catch(() => undefined)) as Prism | undefined;
     await MarkdownRenderer.render(app, markdown, root, sourcePath, component);
     await settle(root);
+    if (prism) highlightCode(root, prism);
     await imagesLoaded(root);
     return { root, dispose };
   } catch (error) {
     dispose();
     throw error;
+  }
+}
+
+/** Highlights the code blocks Obsidian left plain, in languages Prism knows. */
+function highlightCode(root: HTMLElement, prism: Prism): void {
+  for (const code of Array.from(root.querySelectorAll("pre > code"))) {
+    const language = /(?:^|\s)language-(\S+)/.exec(code.className)?.[1];
+    if (language && typeof prism.languages[language] === "object" && !code.querySelector(".token")) prism.highlightElement(code);
   }
 }
 
