@@ -10,6 +10,7 @@ describe("file names", () => {
     expect(baseFileName("Отчёт v.2")).toBe("Отчёт v.2");
     expect(baseFileName("report.DOCX")).toBe("report");
     expect(baseFileName("report.pdf")).toBe("report");
+    expect(baseFileName("report.html")).toBe("report");
     expect(baseFileName("a/b:c")).toBe("a-b-c");
     expect(baseFileName("  ")).toBe("Untitled");
   });
@@ -17,6 +18,7 @@ describe("file names", () => {
   it("take the extension of the chosen format", () => {
     expect(outputFileName("Отчёт v.2", "docx")).toBe("Отчёт v.2.docx");
     expect(outputFileName("report.docx", "pdf")).toBe("report.pdf");
+    expect(outputFileName("report.pdf", "html")).toBe("report.html");
   });
 });
 

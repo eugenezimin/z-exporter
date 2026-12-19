@@ -10,9 +10,11 @@ export function displayFolder(vaultFolder: string): string {
   return vaultFolder === "" || vaultFolder === "/" ? "/" : vaultFolder;
 }
 
-export type ExportFormat = "docx" | "pdf";
+export type ExportFormat = "docx" | "pdf" | "html";
 
-const EXPORT_EXTENSION = /\.(docx|pdf)$/i;
+export const EXPORT_FORMATS: readonly ExportFormat[] = ["docx", "pdf", "html"];
+
+const EXPORT_EXTENSION = /\.(docx|pdf|html)$/i;
 
 /** The file name without an export extension and without characters no file system accepts. */
 export function baseFileName(name: string): string {

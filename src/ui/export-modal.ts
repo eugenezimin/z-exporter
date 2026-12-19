@@ -64,6 +64,7 @@ const FONT_FIELDS: { role: FontRole; name: string; monospace: boolean }[] = [
 export const FORMAT_LABELS: Record<ExportFormat, string> = {
   docx: "Word",
   pdf: "PDF",
+  html: "HTML",
 };
 
 const SIZING_LABELS: Record<ImageSizing, string> = {
