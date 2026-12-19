@@ -1,8 +1,9 @@
 // Writes the intermediate model as a standalone HTML page styled by the CSS compiled from a
 // preset. It mirrors docx/writer.ts block for block and takes every size from the shared layout
-// code, so the PDF printed from this page matches the .docx.
+// code, so the PDF printed from this page matches the .docx, and the same page, with screen
+// styles added, is what an HTML export saves.
 
-import { compileCss, pt, syntaxClass } from "../compile/css";
+import { compileCss, compileScreenCss, pt, syntaxClass } from "../compile/css";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import { textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
@@ -14,6 +15,8 @@ import type { Preset } from "../presets/types";
 export interface HtmlOptions {
   measureText?: MeasureText;
   imageSizing?: ImageSizing;
+  /** Adds styles that show the document as a sheet of paper in a browser; printing is unaffected. */
+  screen?: boolean;
 }
 
 /** An empty line still takes its full height in Word, so empty HTML lines get an invisible character. */
@@ -43,6 +46,7 @@ class HtmlWriter {
   private readonly cellPictureHeight: number;
   private readonly measureText: MeasureText;
   private readonly imageSizing: ImageSizing;
+  private readonly screen: boolean;
 
   constructor(
     private readonly preset: Preset,
@@ -53,14 +57,19 @@ class HtmlWriter {
     this.cellPictureHeight = pictureHeightLimit(preset, true);
     this.measureText = options.measureText ?? estimateTextWidth;
     this.imageSizing = options.imageSizing ?? "full";
+    this.screen = options.screen ?? false;
   }
 
   document(model: DocumentModel): string {
     const body = model.blocks.map((block) => this.block(block, undefined)).join("\n");
+    const css = this.screen ? `${compileCss(this.preset)}\n\n${compileScreenCss(this.preset)}` : compileCss(this.preset);
+    // No viewport tag: the text column has the paper's fixed width, so a phone shows the whole
+    // sheet zoomed out to fit, as it would a PDF, instead of a corner of it at full size.
+    const generator = this.screen ? `<meta name="generator" content="Z-Exporter">` : "";
     return [
       "<!doctype html>",
-      `<html><head><meta charset="utf-8"><title>${escapeHtml(model.title)}</title>`,
-      `<style>\n${compileCss(this.preset)}\n</style></head>`,
+      `<html><head><meta charset="utf-8">${generator}<title>${escapeHtml(model.title)}</title>`,
+      `<style>\n${css}\n</style></head>`,
       `<body><div class="wx-doc">\n${body}\n</div></body></html>`,
     ].join("\n");
   }

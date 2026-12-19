@@ -40,6 +40,21 @@ describe("writeHtml", () => {
     expect(doc.querySelector("style")?.textContent).toContain("@page");
   });
 
+  it("leaves screen styles out of the page printed to PDF", () => {
+    expect(doc.querySelector("style")?.textContent).not.toContain("@media screen");
+    expect(doc.querySelector('meta[name="generator"]')).toBeNull();
+  });
+
+  it("adds screen styles to a page saved for a browser and keeps the print styles", () => {
+    const saved = parse(writeHtml(model, PLAIN, { screen: true }));
+    const css = saved.querySelector("style")?.textContent ?? "";
+    expect(css).toContain("@page");
+    expect(css).toMatch(/@media screen \{[^]*\.wx-doc \{[^}]*box-shadow/);
+    expect(saved.querySelector('meta[name="generator"]')?.getAttribute("content")).toBe("Z-Exporter");
+    expect(saved.querySelector('meta[name="viewport"]')).toBeNull();
+    expect(saved.querySelector(".wx-doc")?.innerHTML).toBe(doc.querySelector(".wx-doc")?.innerHTML);
+  });
+
   it("writes inline formatting, links and breaks", () => {
     const p = doc.querySelector(".wx-doc > p")!;
     expect(p.querySelector("strong > em")?.textContent).toBe("b");
