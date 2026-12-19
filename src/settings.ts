@@ -1,5 +1,5 @@
 import type { ImageSizing } from "./layout/pictures";
-import type { ExportFormat } from "./export/destination";
+import { EXPORT_FORMATS, type ExportFormat } from "./export/destination";
 import { emptyDestinations, type RememberedDestinations } from "./export/remembered";
 import { ORIENTATIONS, PAPER_SIZE_IDS } from "./presets/page";
 import type { FontRole, Orientation, PaperSize } from "./presets/types";
@@ -44,6 +44,7 @@ export function loadSettings(saved: Partial<ZExporterSettings> | null): ZExporte
     ...DEFAULT_SETTINGS,
     ...saved,
     // A value this version no longer offers falls back to the default.
+    format: EXPORT_FORMATS.includes(saved?.format as ExportFormat) ? saved!.format! : DEFAULT_SETTINGS.format,
     pdfEngine: PDF_ENGINES.includes(saved?.pdfEngine as PdfEngine) ? saved!.pdfEngine! : DEFAULT_SETTINGS.pdfEngine,
     paperSize: PAPER_SIZE_IDS.includes(saved?.paperSize as PaperSize) ? saved!.paperSize! : DEFAULT_SETTINGS.paperSize,
     orientation: ORIENTATIONS.includes(saved?.orientation as Orientation) ? saved!.orientation! : DEFAULT_SETTINGS.orientation,

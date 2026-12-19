@@ -24,6 +24,11 @@ describe("loadSettings", () => {
     expect(loadSettings({ fonts: { body: "Georgia" } as never }).fonts).toEqual({ body: "Georgia", heading: "", mono: "" });
   });
 
+  it("keeps a saved format and falls back to Word for one it doesn't know", () => {
+    expect(loadSettings({ format: "html" }).format).toBe("html");
+    expect(loadSettings({ format: "odt" as never }).format).toBe("docx");
+  });
+
   it("falls back to the default PDF engine when a saved value is no longer offered", () => {
     expect(loadSettings({ pdfEngine: "chromium" as never }).pdfEngine).toBe("builtin");
     expect(loadSettings({ pdfEngine: "chrome" }).pdfEngine).toBe("chrome");
