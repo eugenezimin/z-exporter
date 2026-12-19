@@ -139,3 +139,36 @@ describe("screen sheet", () => {
     },
   );
 });
+
+describe("unpaged CSS", () => {
+  const preset = BUILTIN_PRESETS[0]!;
+  const raw = compileCss(preset, { paged: false });
+  const css = parseCss(raw);
+
+  it("refers to no paper, margins or page breaks", () => {
+    expect(raw).not.toContain("@page");
+    expect(raw).not.toMatch(/break-|orphans|widows/);
+    expect(css.get(".wx-doc")).not.toHaveProperty("width");
+    expect(css.get(".wx-doc")).not.toHaveProperty("margin-left");
+  });
+
+  it("keeps the preset's type and colors", () => {
+    const paged = parseCss(compileCss(preset));
+    const withoutBreaks = (declarations: Record<string, string> = {}) =>
+      Object.fromEntries(Object.entries(declarations).filter(([property]) => !/break/.test(property)));
+    for (const selector of [".wx-doc p", ".wx-doc h1", ".wx-doc .wx-codeblock", ".wx-doc .wx-codeline", ".wx-doc .wx-table th"]) {
+      expect(css.get(selector)).toEqual(withoutBreaks(paged.get(selector)));
+    }
+  });
+
+  it("lets pictures shrink with the window", () => {
+    expect(css.get(".wx-doc img")).toMatchObject({ "max-width": "100%", height: "auto" });
+  });
+
+  it("sizes content-width tables to their content and full-width tables to the window", () => {
+    expect(css.get(".wx-doc table.wx-table")?.["table-layout"]).toBe("fixed");
+    const content = { ...preset, table: { ...preset.table, width: "content" as const } };
+    expect(parseCss(compileCss(content, { paged: false })).get(".wx-doc table.wx-table")?.["table-layout"]).toBe("auto");
+    expect(parseCss(compileCss(content)).get(".wx-doc table.wx-table")?.["table-layout"]).toBe("fixed");
+  });
+});

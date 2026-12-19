@@ -11,6 +11,18 @@ const PX = 0.75;
 /** Room beside the text column for borders that Chromium paints on whole pixels. */
 const SIDE_SLACK = 2;
 
+export interface CssOptions {
+  /**
+   * Lays the document out on the preset's page, as Word does, which is what printing to PDF
+   * needs. Without it the text fills whatever width it is given, and nothing refers to paper,
+   * margins or page breaks.
+   */
+  paged?: boolean;
+}
+
+/** Room around a document that isn't laid out on a page. */
+const UNPAGED_PADDING = "24px";
+
 export interface PrintPage {
   width: number;
   height: number;
@@ -56,7 +68,7 @@ function rule(selector: string, declarations: Record<string, string | number | u
   return `${selector} {\n${body}\n}`;
 }
 
-function heading(preset: Preset, level: number, style: HeadingStyle): string {
+function heading(preset: Preset, level: number, style: HeadingStyle, paged: boolean): string {
   return rule(`.wx-doc h${level}`, {
     margin: 0,
     padding: `${pt(style.spaceBefore)} 0 ${pt(style.spaceAfter)}`,
@@ -67,7 +79,7 @@ function heading(preset: Preset, level: number, style: HeadingStyle): string {
     color: color(preset, style.color ?? "text"),
     "line-height": pt(style.size * (style.lineHeight ?? preset.body.lineHeight)),
     "text-align": "left",
-    "break-after": "avoid",
+    "break-after": paged ? "avoid" : undefined,
   });
 }
 
@@ -94,21 +106,29 @@ export function compileScreenCss(preset: Preset): string {
   return `@media screen {\n${rules.join("\n\n")}\n}`;
 }
 
-export function compileCss(preset: Preset): string {
+export function compileCss(preset: Preset, options: CssOptions = {}): string {
   const { body, lists, inlineCode, link, codeBlock, table } = preset;
+  const paged = options.paged ?? true;
   const page = printPage(preset);
   const [top, right, bottom, left] = page.margins;
   const linkDecoration = link.underline ? "underline" : "none";
   const tableBorder = `${pt(table.borderWidth)} solid ${color(preset, table.border)}`;
+  // A box that continues on the next page is closed at the break, as Word closes table cells.
+  const closeAtBreaks = paged
+    ? { "box-decoration-break": "clone", "-webkit-box-decoration-break": "clone" }
+    : {};
 
   return [
-    `@page {\n  size: ${pt(page.width)} ${pt(page.height)};\n  margin: ${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)};\n}`,
+    ...(paged
+      ? [`@page {\n  size: ${pt(page.width)} ${pt(page.height)};\n  margin: ${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)};\n}`]
+      : []),
     rule("*", { "box-sizing": "border-box" }),
     rule("html, body", { margin: 0, padding: 0, background: "#ffffff" }),
     // Word applies neither kerning nor ligatures unless asked, so the browser mustn't either.
     rule(".wx-doc", {
-      "margin-left": pt(SIDE_SLACK),
-      width: pt(textWidthPoints(preset)),
+      "margin-left": paged ? pt(SIDE_SLACK) : undefined,
+      width: paged ? pt(textWidthPoints(preset)) : undefined,
+      padding: paged ? undefined : UNPAGED_PADDING,
       "font-family": family(preset, "body"),
       "font-size": pt(body.size),
       color: color(preset, "text"),
@@ -116,8 +136,8 @@ export function compileCss(preset: Preset): string {
       "font-variant-ligatures": "none",
       "-webkit-print-color-adjust": "exact",
       "print-color-adjust": "exact",
-      orphans: 2,
-      widows: 2,
+      orphans: paged ? 2 : undefined,
+      widows: paged ? 2 : undefined,
       // Word breaks a word that is wider than its line; the browser would let it overflow and then
       // shrink the whole printout to fit.
       "overflow-wrap": "anywhere",
@@ -133,8 +153,9 @@ export function compileCss(preset: Preset): string {
     rule(".wx-doc p.wx-li", { position: "relative", "padding-top": 0, "padding-bottom": pt(lists.itemSpacing) }),
     rule(".wx-doc .wx-marker", { position: "absolute", top: 0, "text-align": "left", "white-space": "nowrap" }),
     rule(".wx-doc p.wx-center", { "text-align": "center" }),
-    rule(".wx-doc img", { "vertical-align": "baseline" }),
-    ...Object.entries(preset.headings).map(([key, style]) => heading(preset, Number(key.slice(1)), style)),
+    // Without a page to size them against, pictures shrink with the window instead.
+    rule(".wx-doc img", { "vertical-align": "baseline", "max-width": paged ? undefined : "100%", height: paged ? undefined : "auto" }),
+    ...Object.entries(preset.headings).map(([key, style]) => heading(preset, Number(key.slice(1)), style, paged)),
     rule(".wx-doc strong", { "font-weight": 700 }),
     rule(".wx-doc em", { "font-style": "italic" }),
     rule(".wx-doc s", { "text-decoration": "line-through" }),
@@ -152,9 +173,7 @@ export function compileCss(preset: Preset): string {
     }),
     rule(".wx-doc .wx-codeblock", {
       border: `${pt(codeBlock.borderWidth)} solid ${color(preset, codeBlock.border)}`,
-      // A box that continues on the next page is closed at the break, as Word closes table cells.
-      "box-decoration-break": "clone",
-      "-webkit-box-decoration-break": "clone",
+      ...closeAtBreaks,
       background: color(preset, codeBlock.background),
       padding: `${pt(codeBlock.padding[0])} ${pt(codeBlock.padding[1])}`,
     }),
@@ -180,13 +199,17 @@ export function compileCss(preset: Preset): string {
     // Collapsed borders straddle the table's edge, so on a full-width table the outer half of the
     // right border falls outside the printable area and gets clipped. Separate borders drawn on
     // the inner sides of each cell keep every line inside the table.
-    rule(".wx-doc table.wx-table", { "border-collapse": "separate", "border-spacing": 0, "table-layout": "fixed" }),
+    // Off the page, a table that needn't span the text width sizes its columns to their content.
+    rule(".wx-doc table.wx-table", {
+      "border-collapse": "separate",
+      "border-spacing": 0,
+      "table-layout": paged || table.width === "full" ? "fixed" : "auto",
+    }),
     rule(".wx-doc .wx-table th, .wx-doc .wx-table td", {
       border: 0,
       "border-right": tableBorder,
       "border-bottom": tableBorder,
-      "box-decoration-break": "clone",
-      "-webkit-box-decoration-break": "clone",
+      ...closeAtBreaks,
       padding: `${pt(table.cellPadding[0])} ${pt(table.cellPadding[1])}`,
       "font-size": pt(table.size),
       "line-height": pt(table.size * table.lineHeight),
