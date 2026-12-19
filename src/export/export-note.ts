@@ -1,5 +1,5 @@
-// Runs the export pipeline for one note: render, walk and load pictures once, then write either
-// a .docx or a PDF from the same model and preset, and save it. The dialog's preview runs the
+// Runs the export pipeline for one note: render, walk and load pictures once, then write a .docx,
+// a PDF or an HTML page from the same model and preset, and save it. The dialog's preview runs the
 // first half, preparing the note, too.
 
 // Obsidian can create folders anywhere but has no API for writing files outside the vault.
@@ -85,7 +85,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
     console.debug(`Z-Exporter: ${name} (${Math.round(performance.now() - startedAt)} ms)`);
     options.onStage?.(name);
   };
-  // The built-in PDF writer embeds PNG and JPEG; Word also takes GIF and BMP as they are.
+  // The built-in PDF writer embeds PNG and JPEG; Word and browsers also take GIF and BMP as they are.
   const keep = new Set<ImageData["type"]>(builtin ? ["png", "jpg"] : ["png", "jpg", "gif", "bmp"]);
   const { model, missingImages } = await prepareNote(app, file, textWidthPoints(preset), keep, stage);
   const substitutions: string[] = [];
@@ -109,6 +109,10 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
     const html = writeHtml(model, preset, writeOptions);
     stage("printing the PDF");
     data = await printHtmlToPdf(html, preset);
+  } else if (format === "html") {
+    // One file with the pictures inside it as data URLs, so it can be moved or sent on its own.
+    stage("writing the HTML page");
+    data = new TextEncoder().encode(writeHtml(model, preset, { ...writeOptions, screen: true }));
   } else {
     stage("writing the Word file");
     data = new Uint8Array(await writeDocx(model, preset, writeOptions));
