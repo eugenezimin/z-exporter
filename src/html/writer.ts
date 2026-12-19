@@ -17,6 +17,12 @@ export interface HtmlOptions {
   imageSizing?: ImageSizing;
   /** Adds styles that show the document as a sheet of paper in a browser; printing is unaffected. */
   screen?: boolean;
+  /**
+   * Lays the document out on the preset's page (the default). Without it the page is a plain web
+   * page that fills the browser window, with no paper size, margins or page breaks, and only the
+   * widths a note sets itself, such as a picture's, stay fixed.
+   */
+  paged?: boolean;
 }
 
 /** An empty line still takes its full height in Word, so empty HTML lines get an invisible character. */
@@ -47,6 +53,7 @@ class HtmlWriter {
   private readonly measureText: MeasureText;
   private readonly imageSizing: ImageSizing;
   private readonly screen: boolean;
+  private readonly paged: boolean;
 
   constructor(
     private readonly preset: Preset,
@@ -58,18 +65,21 @@ class HtmlWriter {
     this.measureText = options.measureText ?? estimateTextWidth;
     this.imageSizing = options.imageSizing ?? "full";
     this.screen = options.screen ?? false;
+    this.paged = options.paged ?? true;
   }
 
   document(model: DocumentModel): string {
     const body = model.blocks.map((block) => this.block(block, undefined)).join("\n");
-    const css = this.screen ? `${compileCss(this.preset)}\n\n${compileScreenCss(this.preset)}` : compileCss(this.preset);
-    // No viewport tag: the text column has the paper's fixed width, so a phone shows the whole
-    // sheet zoomed out to fit, as it would a PDF, instead of a corner of it at full size.
+    const css = compileCss(this.preset, { paged: this.paged });
+    const sheet = this.screen && this.paged ? `\n\n${compileScreenCss(this.preset)}` : "";
     const generator = this.screen ? `<meta name="generator" content="Z-Exporter">` : "";
+    // A paged document keeps the paper's width, so without a viewport tag a phone shows the whole
+    // sheet zoomed out to fit, as it would a PDF; an unpaged one fits the phone's own width.
+    const viewport = this.paged ? "" : `<meta name="viewport" content="width=device-width, initial-scale=1">`;
     return [
       "<!doctype html>",
-      `<html><head><meta charset="utf-8">${generator}<title>${escapeHtml(model.title)}</title>`,
-      `<style>\n${css}\n</style></head>`,
+      `<html><head><meta charset="utf-8">${viewport}${generator}<title>${escapeHtml(model.title)}</title>`,
+      `<style>\n${css}${sheet}\n</style></head>`,
       `<body><div class="wx-doc">\n${body}\n</div></body></html>`,
     ].join("\n");
   }
@@ -137,8 +147,9 @@ class HtmlWriter {
     const span = ({ text, token }: CodeSpan) =>
       token ? `<span class="${syntaxClass(token)}">${escapeHtml(text)}</span>` : escapeHtml(text);
     const lines = block.lines.map((spans) => `<div class="wx-codeline">${spans.map(span).join("") || ZERO_WIDTH_SPACE}</div>`);
+    const width = this.paged ? `; width: ${pt(frame.width)}` : "";
     return [
-      `<div class="wx-codeblock" style="margin-left: ${pt(frame.indent)}; width: ${pt(frame.width)}">`,
+      `<div class="wx-codeblock" style="margin-left: ${pt(frame.indent)}${width}">`,
       ...lines,
       "</div>",
       this.spacer(this.preset.codeBlock.spaceAfter),
@@ -159,13 +170,34 @@ class HtmlWriter {
     const row = (tag: "th" | "td", cells: TableCell[]) =>
       `<tr>${widths.map((width, column) => cell(tag, cells, column, width)).join("")}</tr>`;
     return [
-      `<table class="wx-table" style="width: ${pt(total)}; margin-left: ${pt(frame.indent)}">`,
-      `<colgroup>${widths.map((width) => `<col style="width: ${pt(width)}">`).join("")}</colgroup>`,
+      ...this.tableFrame(widths, total, frame.indent),
       `<thead>${row("th", block.header)}</thead>`,
       `<tbody>${block.rows.map((cells) => row("td", cells)).join("\n")}</tbody>`,
       "</table>",
       this.spacer(this.preset.table.spaceAfter),
     ].join("\n");
+  }
+
+  /**
+   * The opening tag and column widths of a table. On a page they come from the shared layout, as
+   * in the .docx. Off the page, a full-width table spans what the window leaves it, with columns
+   * in the same proportions, and any other table lets the browser size it to its content.
+   */
+  private tableFrame(widths: number[], total: number, indent: number): string[] {
+    if (this.paged) {
+      return [
+        `<table class="wx-table" style="width: ${pt(total)}; margin-left: ${pt(indent)}">`,
+        `<colgroup>${widths.map((width) => `<col style="width: ${pt(width)}">`).join("")}</colgroup>`,
+      ];
+    }
+    const margin = indent > 0 ? ` style="margin-left: ${pt(indent)}"` : "";
+    if (this.preset.table.width !== "full") return [`<table class="wx-table"${margin}>`];
+    const width = indent > 0 ? `calc(100% - ${pt(indent)})` : "100%";
+    const percent = (part: number) => `${Number(((part / total) * 100).toFixed(3))}%`;
+    return [
+      `<table class="wx-table" style="width: ${width}${indent > 0 ? `; margin-left: ${pt(indent)}` : ""}">`,
+      `<colgroup>${widths.map((column) => `<col style="width: ${percent(column)}">`).join("")}</colgroup>`,
+    ];
   }
 
   private bodyBox(indent = 0): PictureBox {
@@ -220,10 +252,25 @@ class HtmlWriter {
   }
 
   private picture(image: Image, box: PictureBox, alone: boolean): string {
+    if (!this.paged) return this.unpagedPicture(image, alone);
     const size = pictureSize(image, box, alone, this.imageSizing);
     if (!size || !image.data) return "";
-    const src = `data:${MIME[image.data.type]};base64,${base64(image.data.bytes)}`;
-    return `<img src="${src}" alt="${escapeHtml(image.alt)}" style="width: ${pt(size.width)}; height: ${pt(size.height)}">`;
+    return `<img src="${this.source(image.data)}" alt="${escapeHtml(image.alt)}" style="width: ${pt(size.width)}; height: ${pt(size.height)}">`;
+  }
+
+  /**
+   * Off the page, a picture alone in its paragraph spans the window's width when sizing is "full"
+   * and the note set no size; any other keeps its size and only shrinks, with its proportions,
+   * when the window is narrower (see compileCss).
+   */
+  private unpagedPicture(image: Image, alone: boolean): string {
+    if (!image.data || image.width <= 0 || image.height <= 0) return "";
+    const fill = alone && !image.sized && this.imageSizing === "full";
+    return `<img src="${this.source(image.data)}" alt="${escapeHtml(image.alt)}" style="width: ${fill ? "100%" : pt(image.width)}">`;
+  }
+
+  private source(data: NonNullable<Image["data"]>): string {
+    return `data:${MIME[data.type]};base64,${base64(data.bytes)}`;
   }
 }
 

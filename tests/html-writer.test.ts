@@ -94,6 +94,53 @@ describe("writeHtml", () => {
   });
 });
 
+describe("writeHtml without a page", () => {
+  const unpaged = parse(writeHtml(model, PLAIN, { screen: true, paged: false }));
+  const css = unpaged.querySelector("style")?.textContent ?? "";
+
+  it("leaves out the paper, the sheet and page breaks and fits a phone's width", () => {
+    expect(css).not.toContain("@page");
+    expect(css).not.toContain("@media screen");
+    expect(css).not.toMatch(/break-/);
+    expect(unpaged.querySelector('meta[name="viewport"]')?.getAttribute("content")).toBe("width=device-width, initial-scale=1");
+  });
+
+  it("lets code blocks fill the width and keeps list indents", () => {
+    const code = unpaged.querySelector(".wx-codeblock") as HTMLElement;
+    expect(code.style.width).toBe("");
+    expect(pts((unpaged.querySelector("p.wx-li") as HTMLElement).style.paddingLeft)).toBeGreaterThan(0);
+  });
+
+  it("spans a full-width table across the window with columns in the shared proportions", () => {
+    const table = unpaged.querySelector("table.wx-table") as HTMLElement;
+    expect(table.style.width).toBe("100%");
+    const cols = [...unpaged.querySelectorAll("table.wx-table col")].map((col) => parseFloat((col as HTMLElement).style.width));
+    expect(cols).toEqual([25, 75]);
+  });
+
+  it("indents a table inside a list and leaves a content-width table to the browser", () => {
+    const listed: DocumentModel = {
+      title: "t",
+      blocks: [{ kind: "list", ordered: false, start: 1, items: [{ blocks: [{ kind: "paragraph", content: [text("i")] }, model.blocks.at(-1)!] }] }],
+    };
+    const inList = parse(writeHtml(listed, PLAIN, { paged: false })).querySelector("table.wx-table") as HTMLElement;
+    expect(inList.getAttribute("style")).toMatch(/^width: calc\(100% - [\d.]+pt\); margin-left: [\d.]+pt$/);
+
+    const content = { ...PLAIN, table: { ...PLAIN.table, width: "content" as const } };
+    const auto = parse(writeHtml(model, content, { paged: false }));
+    expect(auto.querySelector("table.wx-table")?.getAttribute("style")).toBeNull();
+    expect(auto.querySelector("table.wx-table colgroup")).toBeNull();
+  });
+
+  it("spans a lone picture across the window and keeps a size the note set", () => {
+    expect((unpaged.querySelector("p.wx-center img") as HTMLElement).getAttribute("style")).toBe("width: 100%");
+    const sized: DocumentModel = { title: "t", blocks: [{ kind: "paragraph", content: [{ ...picture, width: 150, sized: true }] }] };
+    expect(parse(writeHtml(sized, PLAIN, { paged: false })).querySelector("img")?.getAttribute("style")).toBe("width: 150pt");
+    const original = parse(writeHtml(model, PLAIN, { paged: false, imageSizing: "original" }));
+    expect(original.querySelector("img")?.getAttribute("style")).toBe("width: 200pt");
+  });
+});
+
 describe("escapeHtml", () => {
   it("escapes markup characters", () => {
     expect(escapeHtml(`<a href="x">&</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;");
