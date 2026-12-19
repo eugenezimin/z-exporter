@@ -16,7 +16,7 @@ export default class ZExporterPlugin extends Plugin {
 
     this.addCommand({
       id: "export-current-note",
-      name: "Export current note to Word or PDF…",
+      name: "Export current note to Word, PDF or HTML…",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!isMarkdown(file)) return false;

@@ -131,7 +131,7 @@ export class ExportModal extends Modal {
       .setClass(SECTION_ROW_CLASS)
       .setName("Format")
       .addDropdown((dropdown) => {
-        dropdown.addOption("docx", "Word (.docx)").addOption("pdf", "PDF");
+        dropdown.addOption("docx", "Word (.docx)").addOption("pdf", "PDF").addOption("html", "HTML");
         dropdown.setValue(this.format).onChange((value) => {
           this.format = value as ExportFormat;
           this.fileName = outputFileName(this.fileName, this.format);
@@ -343,7 +343,7 @@ export class ExportModal extends Modal {
     if (this.presetPaperOption) this.presetPaperOption.text = `As in preset (${findPreset(this.presetId).page.size})`;
   }
 
-  /** Warns about chosen fonts this computer doesn't have, which Word would replace. */
+  /** Warns about chosen fonts this computer doesn't have, which Word or a browser would replace. */
   private async refreshFontWarning(): Promise<void> {
     const installed = new Set((await systemFonts()).map((font) => font.name.toLowerCase()));
     const missing = Object.values(this.fonts)
@@ -351,7 +351,7 @@ export class ExportModal extends Modal {
       .filter((font) => font && !installed.has(font.toLowerCase()));
     this.fontWarningEl.setText(
       missing.length > 0
-        ? `Not installed on this computer: ${missing.join(", ")}. Word substitutes fonts a reader doesn't have.`
+        ? `Not installed on this computer: ${missing.join(", ")}. Word and browsers substitute fonts a reader doesn't have.`
         : "",
     );
   }
