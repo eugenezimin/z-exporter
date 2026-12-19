@@ -2,8 +2,8 @@
 // same number, so this checks the CSS against the Word styles for every built-in preset.
 
 import { describe, expect, it } from "vitest";
-import { compileCss, printPage } from "../src/compile/css";
-import { compileStyles } from "../src/compile/word";
+import { compileCss, compileScreenCss, printPage } from "../src/compile/css";
+import { compileStyles, pageSizePoints, textWidthPoints } from "../src/compile/word";
 import { BUILTIN_PRESETS } from "../src/presets/builtin";
 
 function parseCss(css: string): Map<string, Record<string, string>> {
@@ -123,4 +123,19 @@ describe("print page", () => {
     expect(printPage(preset)).toMatchObject({ width: 841.9, height: 595.3 });
     expect(parseCss(compileCss(preset)).get("@page")?.size).toBe("841.9pt 595.3pt");
   });
+});
+
+describe("screen sheet", () => {
+  it.each(BUILTIN_PRESETS.map((preset) => [preset.name, preset] as const))(
+    "%s shows the text column at the Word file's width inside the preset's margins",
+    (_, preset) => {
+      const css = compileScreenCss(preset);
+      expect(css.startsWith("@media screen {")).toBe(true);
+      const doc = parseCss(css.slice("@media screen {".length, -1)).get(".wx-doc")!;
+      const [top, right, bottom, left] = paddingOf(doc.padding);
+      expect([top, right, bottom, left]).toEqual(preset.page.margins.map((m) => Number(m.toFixed(3))));
+      expect(points(doc.width)).toBeCloseTo(pageSizePoints(preset).width, 3);
+      expect(points(doc.width) - left! - right!).toBeCloseTo(textWidthPoints(preset), 2);
+    },
+  );
 });

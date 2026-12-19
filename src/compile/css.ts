@@ -71,6 +71,29 @@ function heading(preset: Preset, level: number, style: HeadingStyle): string {
   });
 }
 
+/**
+ * Styles for a page opened in a browser rather than printed: the text column sits on a sheet as
+ * wide as the paper, with the preset's margins around it, centered on a grey background. They
+ * apply to the screen only, so printing the page from a browser still follows the print rules.
+ */
+export function compileScreenCss(preset: Preset): string {
+  const { width, height } = pageSizePoints(preset);
+  const [top, right, bottom, left] = preset.page.margins;
+  const rules = [
+    rule("html", { background: "#e5e5e5" }),
+    rule("body", { background: "transparent", padding: "24px 0" }),
+    rule(".wx-doc", {
+      margin: "0 auto",
+      width: pt(width),
+      "min-height": pt(height),
+      padding: `${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)}`,
+      background: "#ffffff",
+      "box-shadow": "0 1px 4px rgba(0, 0, 0, 0.25)",
+    }),
+  ];
+  return `@media screen {\n${rules.join("\n\n")}\n}`;
+}
+
 export function compileCss(preset: Preset): string {
   const { body, lists, inlineCode, link, codeBlock, table } = preset;
   const page = printPage(preset);
