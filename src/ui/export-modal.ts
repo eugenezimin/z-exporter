@@ -146,10 +146,12 @@ export class ExportModal extends Modal {
       .addDropdown((dropdown) => {
         dropdown.addOption("docx", "Word (.docx)").addOption("pdf", "PDF").addOption("html", "HTML");
         dropdown.setValue(this.format).onChange((value) => {
+          const wasPaged = this.paged();
           this.format = value as ExportFormat;
           this.fileName = outputFileName(this.fileName, this.format);
           if (fileNameInput) fileNameInput.value = this.fileName;
           this.showFormatRows();
+          if (this.paged() !== wasPaged) this.refreshPreview();
           void this.refreshWarning();
         });
       });
@@ -176,6 +178,7 @@ export class ExportModal extends Modal {
         toggle.setValue(this.htmlPageSizing).onChange((value) => {
           this.htmlPageSizing = value;
           this.showFormatRows();
+          this.refreshPreview();
         }),
       ).settingEl;
 
@@ -355,7 +358,7 @@ export class ExportModal extends Modal {
       paperSize: this.paperSize,
       orientation: this.orientation,
     });
-    this.preview?.update(preset, this.imageSizing, delay);
+    this.preview?.update(preset, this.imageSizing, this.paged(), delay);
   }
 
   /** Whether the export is laid out on pages, which every format is unless HTML turns them off. */
