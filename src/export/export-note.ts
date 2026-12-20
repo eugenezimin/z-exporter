@@ -5,6 +5,7 @@
 // Obsidian can create folders anywhere but has no API for writing files outside the vault.
 import { access, writeFile } from "node:fs/promises";
 import { FileSystemAdapter, getFrontMatterInfo, normalizePath, type App, type TFile } from "obsidian";
+import type { MeasureText } from "../compile/measure";
 import { textWidthPoints } from "../compile/word";
 import { writeDocx } from "../docx/writer";
 import { writeHtml } from "../html/writer";
@@ -79,6 +80,28 @@ export async function prepareNote(
   return { model: { title: file.basename, blocks }, missingImages };
 }
 
+/**
+ * The HTML page an export saves: one file with the pictures inside it as data URLs, so it can be
+ * moved or sent on its own. The dialog's preview shows the same page.
+ */
+export async function writeHtmlPage(
+  model: DocumentModel,
+  preset: Preset,
+  imageSizing: ImageSizing,
+  paged: boolean,
+  measureText?: MeasureText,
+): Promise<string> {
+  return writeHtml(model, preset, { measureText: measureText ?? (await markerMeasurer(preset)), imageSizing, screen: true, paged });
+}
+
+/**
+ * Measures list markers with the installed font files, as Word measures them; a family that isn't
+ * installed falls back to the browser's measurement.
+ */
+async function markerMeasurer(preset: Preset): Promise<MeasureText> {
+  return fontMeasurer(await loadRegularFaces([preset.fonts.body]), canvasMeasurer());
+}
+
 export async function exportNote(app: App, file: TFile, options: ExportOptions): Promise<ExportResult> {
   const { format, pdfEngine, preset, imageSizing, htmlPageSizing, destination } = options;
   const builtin = format === "pdf" && pdfEngine === "builtin";
@@ -91,10 +114,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   const keep = new Set<ImageData["type"]>(builtin ? ["png", "jpg"] : ["png", "jpg", "gif", "bmp"]);
   const { model, missingImages } = await prepareNote(app, file, textWidthPoints(preset), keep, stage);
   const substitutions: string[] = [];
-  // List markers are measured with the installed font files, as Word measures them; a family that
-  // isn't installed falls back to the browser's measurement.
-  const fonts = await loadRegularFaces([preset.fonts.body]);
-  const writeOptions = { measureText: fontMeasurer(fonts, canvasMeasurer()), imageSizing };
+  const writeOptions = { measureText: await markerMeasurer(preset), imageSizing };
   let data: Uint8Array;
   if (builtin) {
     stage("loading fonts");
@@ -112,9 +132,8 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
     stage("printing the PDF");
     data = await printHtmlToPdf(html, preset);
   } else if (format === "html") {
-    // One file with the pictures inside it as data URLs, so it can be moved or sent on its own.
     stage("writing the HTML page");
-    data = new TextEncoder().encode(writeHtml(model, preset, { ...writeOptions, screen: true, paged: htmlPageSizing }));
+    data = new TextEncoder().encode(await writeHtmlPage(model, preset, imageSizing, htmlPageSizing, writeOptions.measureText));
   } else {
     stage("writing the Word file");
     data = new Uint8Array(await writeDocx(model, preset, writeOptions));
