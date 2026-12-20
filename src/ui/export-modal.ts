@@ -98,6 +98,10 @@ export class ExportModal extends Modal {
   private fontWarningEl!: HTMLElement;
   private readonly fontInputs = new Map<FontRole, HTMLInputElement>();
   private presetPaperOption?: HTMLOptionElement;
+  /** Rows that apply to one format only, or to pages only. */
+  private engineRow?: HTMLElement;
+  private pageSizingRow?: HTMLElement;
+  private readonly pageRows: HTMLElement[] = [];
   private preview?: ExportPreview;
 
   constructor(
@@ -139,13 +143,13 @@ export class ExportModal extends Modal {
           this.format = value as ExportFormat;
           this.fileName = outputFileName(this.fileName, this.format);
           if (fileNameInput) fileNameInput.value = this.fileName;
-          engineSetting.settingEl.toggle(this.format === "pdf");
+          this.showFormatRows();
           void this.refreshWarning();
         });
       });
 
     // Only PDFs have a choice of engine.
-    const engineSetting = new Setting(contentEl)
+    this.engineRow = new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
       .setName("PDF engine")
@@ -155,8 +159,19 @@ export class ExportModal extends Modal {
           .addOption("chrome", "Chrome")
           .setValue(this.pdfEngine)
           .onChange((value) => (this.pdfEngine = value as PdfEngine)),
-      );
-    engineSetting.settingEl.toggle(this.format === "pdf");
+      ).settingEl;
+
+    // Only HTML can do without pages.
+    this.pageSizingRow = new Setting(contentEl)
+      .setClass(SECTION_ROW_CLASS)
+      .setName("Keep page sizing")
+      .setDesc("Off fills the browser window, with no paper size, margins or page breaks.")
+      .addToggle((toggle) =>
+        toggle.setValue(this.htmlPageSizing).onChange((value) => {
+          this.htmlPageSizing = value;
+          this.showFormatRows();
+        }),
+      ).settingEl;
 
     new Setting(contentEl)
       .setClass(FIELD_CLASS)
@@ -201,8 +216,8 @@ export class ExportModal extends Modal {
           }),
       );
 
-    new Setting(contentEl).setName("Page").setDesc("Margins come from the preset.").setHeading();
-    new Setting(contentEl)
+    const pageHeading = new Setting(contentEl).setName("Page").setDesc("Margins come from the preset.").setHeading();
+    const sizeSetting = new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
       .setName("Size")
@@ -216,7 +231,7 @@ export class ExportModal extends Modal {
         });
       });
     this.showPresetPaper();
-    new Setting(contentEl)
+    const orientationSetting = new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
       .setName("Orientation")
@@ -227,6 +242,8 @@ export class ExportModal extends Modal {
           this.refreshPreview();
         });
       });
+    this.pageRows.push(pageHeading.settingEl, sizeSetting.settingEl, orientationSetting.settingEl);
+    this.showFormatRows();
 
     new Setting(contentEl).setName("Fonts").setDesc("Empty fields use the preset's fonts.").setHeading();
     for (const field of FONT_FIELDS) {
@@ -333,6 +350,14 @@ export class ExportModal extends Modal {
       orientation: this.orientation,
     });
     this.preview?.update(preset, this.imageSizing, delay);
+  }
+
+  /** Shows the rows that apply to the chosen format, and the page rows only when there are pages. */
+  private showFormatRows(): void {
+    this.engineRow?.toggle(this.format === "pdf");
+    this.pageSizingRow?.toggle(this.format === "html");
+    const paged = this.format !== "html" || this.htmlPageSizing;
+    for (const row of this.pageRows) row.toggle(paged);
   }
 
   /** Shows the selected preset's fonts as placeholders, so an empty field says what it means. */
