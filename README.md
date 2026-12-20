@@ -11,11 +11,11 @@ Z-Exporter is an Obsidian plugin that exports notes to Word (.docx), PDF and HTM
 ### Formats
 
 - Word (.docx), fully editable, with Word's built-in heading styles and the paper and orientation in the file's own page setup, so Word prints on the same sheet as the PDF.
-- PDF from Z-Exporter's own engine, written without any PDF library, which reads your installed fonts itself, lays out every line and page, embeds only the glyphs each font needs and adds bookmarks for the headings.
-- PDF from Chrome, the browser engine inside Obsidian, as an alternative to the built-in engine.
-- HTML as a single file that carries its pictures inside it, so it can be mailed or published on its own.
-- HTML with "Keep page sizing" turned on, shown in a browser as a sheet of the chosen paper with the preset's margins and printed on that same paper.
-- HTML with "Keep page sizing" turned off, an ordinary web page that fills any window from a wide monitor down to a phone, without paper size, margins or page breaks.
+- PDF from Z-Exporter's own engine, written without any PDF library, which reads your installed fonts itself, lays out every line and page, embeds only the glyphs each font needs and adds bookmarks for the headings, or
+  - with Chrome engine, the browser engine inside Obsidian, as an alternative to the built-in engine.
+- HTML as a single file that carries its pictures inside it, so it can be mailed or published on its own:
+  - with "Keep page sizing" shown in a browser as a sheet of the chosen paper with the preset's margins and printed on that same paper.
+  - without "Keep page sizing" an ordinary web page that fills any window from a wide monitor down to a phone, without paper size, margins or page breaks.
 
 ### What carries over from a note
 
