@@ -16,6 +16,7 @@ describe("loadSettings", () => {
       justify: false,
       paperSize: "",
       orientation: "portrait",
+      htmlPageSizing: true,
       destinations: { notes: {}, folders: {} },
     });
   });
@@ -27,6 +28,12 @@ describe("loadSettings", () => {
   it("keeps a saved format and falls back to Word for one it doesn't know", () => {
     expect(loadSettings({ format: "html" }).format).toBe("html");
     expect(loadSettings({ format: "odt" as never }).format).toBe("docx");
+  });
+
+  it("keeps page sizing for HTML unless it was turned off", () => {
+    expect(loadSettings({}).htmlPageSizing).toBe(true);
+    expect(loadSettings({ htmlPageSizing: false }).htmlPageSizing).toBe(false);
+    expect(loadSettings({ htmlPageSizing: "no" as never }).htmlPageSizing).toBe(true);
   });
 
   it("falls back to the default PDF engine when a saved value is no longer offered", () => {

@@ -22,6 +22,8 @@ export interface ZExporterSettings {
   /** Paper chosen over the preset's; an empty string keeps the preset's paper. */
   paperSize: PaperSize | "";
   orientation: Orientation;
+  /** Lays an HTML export out on the page, as a sheet of paper; off, it fills the browser window. */
+  htmlPageSizing: boolean;
   /** Destinations picked on purpose, offered again for the same note or folder. */
   destinations: RememberedDestinations;
 }
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: ZExporterSettings = {
   justify: false,
   paperSize: "",
   orientation: "portrait",
+  htmlPageSizing: true,
   destinations: emptyDestinations(),
 };
 
@@ -48,6 +51,7 @@ export function loadSettings(saved: Partial<ZExporterSettings> | null): ZExporte
     pdfEngine: PDF_ENGINES.includes(saved?.pdfEngine as PdfEngine) ? saved!.pdfEngine! : DEFAULT_SETTINGS.pdfEngine,
     paperSize: PAPER_SIZE_IDS.includes(saved?.paperSize as PaperSize) ? saved!.paperSize! : DEFAULT_SETTINGS.paperSize,
     orientation: ORIENTATIONS.includes(saved?.orientation as Orientation) ? saved!.orientation! : DEFAULT_SETTINGS.orientation,
+    htmlPageSizing: typeof saved?.htmlPageSizing === "boolean" ? saved.htmlPageSizing : DEFAULT_SETTINGS.htmlPageSizing,
     fonts: { ...DEFAULT_SETTINGS.fonts, ...saved?.fonts },
     destinations: {
       notes: { ...saved?.destinations?.notes },
