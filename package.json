@@ -1,6 +1,6 @@
 {
   "name": "z-exporter",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Obsidian plugin that exports notes to Word (.docx), PDF and HTML with the same look. Pick a preset, fonts and alignment, and every format is laid out from one shared model, so the Word file stays fully editable while the PDF and the web page match it.",
   "repository": {
     "type": "git",
