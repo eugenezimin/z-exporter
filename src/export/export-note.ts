@@ -31,6 +31,8 @@ export interface ExportOptions {
   onStage?: (stage: string) => void;
   preset: Preset;
   imageSizing: ImageSizing;
+  /** Lays an HTML page out on the preset's paper; off, it fills the browser window. */
+  htmlPageSizing: boolean;
   destination: Destination;
 }
 
@@ -78,7 +80,7 @@ export async function prepareNote(
 }
 
 export async function exportNote(app: App, file: TFile, options: ExportOptions): Promise<ExportResult> {
-  const { format, pdfEngine, preset, imageSizing, destination } = options;
+  const { format, pdfEngine, preset, imageSizing, htmlPageSizing, destination } = options;
   const builtin = format === "pdf" && pdfEngine === "builtin";
   const startedAt = performance.now();
   const stage = (name: string) => {
@@ -112,7 +114,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   } else if (format === "html") {
     // One file with the pictures inside it as data URLs, so it can be moved or sent on its own.
     stage("writing the HTML page");
-    data = new TextEncoder().encode(writeHtml(model, preset, { ...writeOptions, screen: true }));
+    data = new TextEncoder().encode(writeHtml(model, preset, { ...writeOptions, screen: true, paged: htmlPageSizing }));
   } else {
     stage("writing the Word file");
     data = new Uint8Array(await writeDocx(model, preset, writeOptions));

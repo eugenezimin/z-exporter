@@ -35,6 +35,7 @@ export interface ExportChoice {
   /** An empty string keeps the preset's paper. */
   paperSize: PaperSize | "";
   orientation: Orientation;
+  htmlPageSizing: boolean;
   /** The folder and file name as entered, which the plugin remembers. */
   folder: string;
   fileName: string;
@@ -90,6 +91,7 @@ export class ExportModal extends Modal {
   private justify: boolean;
   private paperSize: PaperSize | "";
   private orientation: Orientation;
+  private htmlPageSizing: boolean;
   private folder: string;
   private fileName: string;
   private warningEl!: HTMLElement;
@@ -114,6 +116,7 @@ export class ExportModal extends Modal {
     this.justify = settings.justify;
     this.paperSize = settings.paperSize;
     this.orientation = settings.orientation;
+    this.htmlPageSizing = settings.htmlPageSizing;
     this.folder = initial.folder;
     this.fileName = outputFileName(initial.fileName, this.format);
   }
@@ -376,6 +379,7 @@ export class ExportModal extends Modal {
       justify: this.justify,
       paperSize: this.paperSize,
       orientation: this.orientation,
+      htmlPageSizing: this.htmlPageSizing,
       folder: this.folder,
       fileName: baseFileName(this.fileName),
       destination: this.destination(),

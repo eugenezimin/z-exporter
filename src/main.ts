@@ -101,6 +101,7 @@ export default class ZExporterPlugin extends Plugin {
         onStage: (stage) => notice.setMessage(`${title}: ${stage}…`),
         preset,
         imageSizing: choice.imageSizing,
+        htmlPageSizing: choice.htmlPageSizing,
         destination,
       });
       const skipped = missingImages.length > 0 ? ` (${missingImages.length} picture(s) could not be loaded)` : "";
