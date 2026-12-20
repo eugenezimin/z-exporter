@@ -49,6 +49,11 @@ const FONT_PREVIEW_DELAY_MS = 500;
 
 /** Field rows, indented so they sit inside the dialog's sections. */
 const SECTION_ROW_CLASS = "z-exporter-section-row";
+/** Rows shown greyed out because the current choices make them meaningless; see styles.css. */
+const UNAVAILABLE_CLASS = "z-exporter-unavailable";
+
+const PAGE_HINT = "Margins come from the preset.";
+const NO_PAGE_HINT = "Not used by an HTML page without page sizing.";
 
 const SOURCE_HINTS: Record<DestinationSource, (folder: string) => string> = {
   note: () => "Remembered from the last export of this note.",
@@ -101,7 +106,8 @@ export class ExportModal extends Modal {
   /** Rows that apply to one format only, or to pages only. */
   private engineRow?: HTMLElement;
   private pageSizingRow?: HTMLElement;
-  private readonly pageRows: HTMLElement[] = [];
+  private pageHeading?: Setting;
+  private readonly pageRows: Setting[] = [];
   private preview?: ExportPreview;
 
   constructor(
@@ -216,7 +222,7 @@ export class ExportModal extends Modal {
           }),
       );
 
-    const pageHeading = new Setting(contentEl).setName("Page").setDesc("Margins come from the preset.").setHeading();
+    this.pageHeading = new Setting(contentEl).setName("Page").setDesc(PAGE_HINT).setHeading();
     const sizeSetting = new Setting(contentEl)
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
@@ -242,7 +248,7 @@ export class ExportModal extends Modal {
           this.refreshPreview();
         });
       });
-    this.pageRows.push(pageHeading.settingEl, sizeSetting.settingEl, orientationSetting.settingEl);
+    this.pageRows.push(sizeSetting, orientationSetting);
     this.showFormatRows();
 
     new Setting(contentEl).setName("Fonts").setDesc("Empty fields use the preset's fonts.").setHeading();
@@ -352,12 +358,18 @@ export class ExportModal extends Modal {
     this.preview?.update(preset, this.imageSizing, delay);
   }
 
-  /** Shows the rows that apply to the chosen format, and the page rows only when there are pages. */
+  /** Whether the export is laid out on pages, which every format is unless HTML turns them off. */
+  private paged(): boolean {
+    return this.format !== "html" || this.htmlPageSizing;
+  }
+
+  /** Shows the rows that apply to the chosen format, and greys out the page rows when there are no pages. */
   private showFormatRows(): void {
     this.engineRow?.toggle(this.format === "pdf");
     this.pageSizingRow?.toggle(this.format === "html");
-    const paged = this.format !== "html" || this.htmlPageSizing;
-    for (const row of this.pageRows) row.toggle(paged);
+    const paged = this.paged();
+    this.pageHeading?.setDesc(paged ? PAGE_HINT : NO_PAGE_HINT).settingEl.toggleClass(UNAVAILABLE_CLASS, !paged);
+    for (const row of this.pageRows) row.setDisabled(!paged).settingEl.toggleClass(UNAVAILABLE_CLASS, !paged);
   }
 
   /** Shows the selected preset's fonts as placeholders, so an empty field says what it means. */

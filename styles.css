@@ -148,6 +148,15 @@
   background-color: var(--background-secondary);
 }
 
+/* Rows the current choices make meaningless stay in place, greyed out, so the dialog doesn't jump. */
+.modal.z-exporter-modal .z-exporter-unavailable {
+  opacity: 0.5;
+}
+
+.modal.z-exporter-modal .z-exporter-unavailable .setting-item-control {
+  pointer-events: none;
+}
+
 .z-exporter-warning:empty {
   display: none;
 }
