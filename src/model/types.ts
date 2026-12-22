@@ -7,9 +7,9 @@ export interface Marks {
   strike?: boolean;
   code?: boolean;
   highlight?: boolean;
-  /** Target of an external hyperlink. */
+  /** Target of a hyperlink: an external URL, or the heading an internal link points at as "#Heading". */
   href?: string;
-  /** Text rendered from an Obsidian internal link, styled like a link but not clickable in Word. */
+  /** Text rendered from an Obsidian internal link, styled like a link; only same-note heading targets are clickable. */
   internalLink?: boolean;
 }
 

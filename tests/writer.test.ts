@@ -22,7 +22,7 @@ const model: DocumentModel = {
         { kind: "break" },
         text("site", { href: "https://example.com" }),
         text(" "),
-        text("Note", { internalLink: true }),
+        text("Note", { internalLink: true, href: "#Title" }),
       ],
     },
     {
@@ -76,6 +76,73 @@ describe("writeDocx", () => {
   it("writes external links as hyperlinks with relationships", () => {
     expect(paragraphs()[1]).toMatch(/<w:hyperlink [^>]*r:id="[^"]+".*site/s);
     expect(files["word/_rels/document.xml.rels"]).toContain('Target="https://example.com"');
+  });
+
+  it("writes external links of every scheme, keeping their text and target", async () => {
+    const links: DocumentModel = {
+      title: "t",
+      blocks: [
+        {
+          kind: "paragraph",
+          content: [
+            text("mail", { href: "mailto:help@example.com?subject=Help%20me" }),
+            text(" phone", { href: "tel:+15551234567" }),
+            text(" vault", { href: "obsidian://open?vault=Notes&file=Help" }),
+            text(" ftp", { href: "ftp://ftp.example.com/pub" }),
+            text(" file", { href: "file:///Users/me/doc.pdf" }),
+          ],
+        },
+      ],
+    };
+    const zip = await JSZip.loadAsync(await writeDocx(links, PLAIN));
+    const document = (await zip.file("word/document.xml")?.async("string")) ?? "";
+    const rels = (await zip.file("word/_rels/document.xml.rels")?.async("string")) ?? "";
+    expect(document.match(/<w:hyperlink [^>]*r:id="[^"]+"/g)).toHaveLength(5);
+    expect(document).toMatch(/<w:hyperlink [^>]*>.*?<w:t[^>]*>mail<\/w:t>/s);
+    expect(rels).toContain('Target="mailto:help@example.com?subject=Help%20me"');
+    expect(rels).toContain('Target="tel:+15551234567"');
+    expect(rels).toContain('Target="obsidian://open?vault=Notes&amp;file=Help"');
+    expect(rels).toContain('Target="ftp://ftp.example.com/pub"');
+    expect(rels).toContain('Target="file:///Users/me/doc.pdf"');
+  });
+
+  it("bookmarks headings and links same-note heading links to them", () => {
+    const heading = paragraphs()[0]!;
+    const bookmark = /<w:bookmarkStart w:name="([^"]+)" w:id="(\d+)"\/>/.exec(heading)!;
+    expect(bookmark).not.toBeNull();
+    expect(heading).toContain(`<w:bookmarkEnd w:id="${bookmark[2]}"/>`);
+    const paragraph = paragraphs()[1]!;
+    const link = /<w:hyperlink [^>]*w:anchor="([^"]+)"[^>]*>(.*?)<\/w:hyperlink>/s.exec(paragraph)!;
+    expect(link?.[1]).toBe(bookmark[1]);
+    expect(link?.[2]).toMatch(/<w:rStyle w:val="InternalLink"\/>.*Note/s);
+    expect(link?.[0]).not.toContain("r:id=");
+    expect(files["word/_rels/document.xml.rels"]).not.toContain("#Title");
+  });
+
+  it("leaves links to missing headings or other notes as unlinked styled text", async () => {
+    const links: DocumentModel = {
+      title: "t",
+      blocks: [
+        {
+          kind: "paragraph",
+          content: [
+            text("missing", { internalLink: true, href: "#Missing" }),
+            text(" and "),
+            text("Other note", { internalLink: true }),
+            text(" and "),
+            text("alias", { internalLink: true, href: "#Title" }),
+          ],
+        },
+        { kind: "heading", level: 1, content: [text("Title")] },
+      ],
+    };
+    const zip = await JSZip.loadAsync(await writeDocx(links, PLAIN));
+    const document = (await zip.file("word/document.xml")?.async("string")) ?? "";
+    const paragraph = /<w:p>.*?<\/w:p>/s.exec(document)![0];
+    expect(paragraph.match(/<w:hyperlink /g)).toHaveLength(1);
+    expect(paragraph).toMatch(/<w:rStyle w:val="InternalLink"\/>.*missing/s);
+    expect(paragraph).toMatch(/<w:rStyle w:val="InternalLink"\/>.*Other note/s);
+    expect(paragraph).toMatch(/<w:hyperlink [^>]*w:anchor="heading_1"[^>]*><w:r><w:rPr><w:rStyle w:val="InternalLink"\/><\/w:rPr><w:t[^>]*>alias<\/w:t>/s);
   });
 
   it("numbers list items and indents continuation paragraphs", () => {

@@ -2,6 +2,7 @@
 // underlines, pictures and link areas, plus bookmarks from the headings and the document title.
 
 import type { SfntFont } from "../fonts/sfnt";
+import { findHeading } from "../model/headings";
 import type { Image } from "../model/types";
 import type { LaidOutDocument } from "../typeset/document";
 import type { PageItem } from "../typeset/paginate";
@@ -42,6 +43,15 @@ function pdfDate(date: Date): string {
   return `D:${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
 }
 
+/** URI action targets are 7-bit ASCII in PDF, so other bytes and spaces become percent escapes. */
+function pdfUri(href: string): string {
+  let out = "";
+  for (const byte of new TextEncoder().encode(href)) {
+    out += byte > 0x20 && byte < 0x7f ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+  }
+  return out;
+}
+
 class PdfWriter {
   private readonly doc = new PdfDocument();
   private readonly fonts = new Map<SfntFont, { font: PdfFont; key: string }>();
@@ -54,7 +64,16 @@ class PdfWriter {
     const { doc, laid } = this;
     const pagesRef = doc.allocate();
     const pageRefs = laid.pages.map(() => doc.allocate());
-    const contents = laid.pages.map((page, index) => this.page(page.items, index));
+    // Headings are known before any link or outline needs their destination.
+    this.bookmarks.length = 0;
+    laid.pages.forEach((page, index) => {
+      for (const item of page.items) {
+        if (item.kind === "bookmark") {
+          this.bookmarks.push({ page: index, level: item.level, title: item.title, x: item.x, y: item.y });
+        }
+      }
+    });
+    const contents = laid.pages.map((page) => this.page(page.items, pageRefs));
 
     // Fonts are embedded last, once every glyph they draw is known.
     const fontResources: Record<string, PdfRef> = {};
@@ -106,7 +125,7 @@ class PdfWriter {
     return entry.key;
   }
 
-  private page(items: PageItem[], index: number): { ops: string; annotations: PdfRef[] } {
+  private page(items: PageItem[], pageRefs: readonly PdfRef[]): { ops: string; annotations: PdfRef[] } {
     const height = this.laid.height;
     const ops: string[] = [];
     const annotations: PdfRef[] = [];
@@ -115,16 +134,25 @@ class PdfWriter {
         ops.push(`${rgb(item.color)} rg ${n(item.x)} ${n(height - item.y - item.height)} ${n(item.width)} ${n(item.height)} re f`);
       } else if (item.kind === "stroke") {
         ops.push(`${rgb(item.color)} RG ${n(item.width)} w 0 J ${n(item.x1)} ${n(height - item.y1)} m ${n(item.x2)} ${n(height - item.y2)} l S`);
-      } else if (item.kind === "bookmark") {
-        this.bookmarks.push({ page: index, level: item.level, title: item.title, x: item.x, y: item.y });
-      } else {
-        ops.push(...this.line(item.line, item.x, item.y, annotations));
+      } else if (item.kind === "line") {
+        ops.push(...this.line(item.line, item.x, item.y, annotations, pageRefs));
       }
     }
     return { ops: ops.join("\n"), annotations };
   }
 
-  private line(line: Line, x: number, top: number, annotations: PdfRef[]): string[] {
+  private destination(bookmark: Bookmark, pageRefs: readonly PdfRef[]): PdfValue[] {
+    return [pageRefs[bookmark.page]!, name("XYZ"), bookmark.x, this.laid.height - bookmark.y, null];
+  }
+
+  private linkAction(href: string, pageRefs: readonly PdfRef[]): Record<string, PdfValue> | undefined {
+    if (!href.startsWith("#")) return { S: name("URI"), URI: text(pdfUri(href)) };
+    const heading = findHeading(this.bookmarks, href.slice(1));
+    if (!heading) return undefined;
+    return { S: name("GoTo"), D: this.destination(heading, pageRefs) };
+  }
+
+  private line(line: Line, x: number, top: number, annotations: PdfRef[], pageRefs: readonly PdfRef[]): string[] {
     const height = this.laid.height;
     const baseline = height - (top + line.baseline);
     const ops: string[] = [];
@@ -154,13 +182,15 @@ class PdfWriter {
         const y = baseline + decoration.y! - decoration.thickness! / 2;
         ops.push(`${rgb(decoration.color!)} rg ${n(x + decoration.x)} ${n(y)} ${n(decoration.width)} ${n(decoration.thickness!)} re f`);
       } else if (decoration.kind === "link" && decoration.href) {
+        const action = this.linkAction(decoration.href, pageRefs);
+        if (!action) continue;
         annotations.push(
           this.doc.add({
             Type: name("Annot"),
             Subtype: name("Link"),
             Rect: [x + decoration.x, height - top - line.height, x + decoration.x + decoration.width, height - top],
             Border: [0, 0, 0],
-            A: { S: name("URI"), URI: text(decoration.href) },
+            A: action,
           }),
         );
       }
@@ -198,7 +228,7 @@ class PdfWriter {
           First: child.children[0]?.ref,
           Last: child.children.at(-1)?.ref,
           Count: child.children.length > 0 ? descendants(child) : undefined,
-          Dest: [pageRefs[bookmark.page]!, name("XYZ"), bookmark.x, this.laid.height - bookmark.y, null],
+          Dest: this.destination(bookmark, pageRefs),
         };
         this.doc.set(child.ref, entry);
         write(child);

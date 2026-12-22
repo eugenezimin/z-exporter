@@ -287,9 +287,23 @@ function walkInline(node: Node, marks: Marks): Inline[] {
 }
 
 function linkMarks(a: Element, marks: Marks): Marks {
-  if (a.classList.contains("internal-link")) return { ...marks, internalLink: true };
-  const href = a.getAttribute("href") ?? "";
-  return /^(https?|mailto):/i.test(href) ? { ...marks, href } : marks;
+  if (a.classList.contains("internal-link")) {
+    const target = (a.getAttribute("data-href") || a.getAttribute("href") || "").trim();
+    // Links to a heading of this note can navigate the PDF and the HTML page; links to other notes can't.
+    return target.startsWith("#") ? { ...marks, internalLink: true, href: target } : { ...marks, internalLink: true };
+  }
+  // Tags and footnotes are anchors Obsidian styles as links, but their targets are Obsidian's own.
+  if (a.classList.contains("tag") || a.classList.contains("footnote-link")) return marks;
+  const href = (a.getAttribute("href") || a.getAttribute("data-href") || "").trim();
+  // Keep every external target, including mailto:, tel:, file: and app URIs such as obsidian:.
+  // Only scripts and inline documents can't be followed from the exported files.
+  if (href === "" || isScriptHref(href)) return marks;
+  return { ...marks, href };
+}
+
+function isScriptHref(href: string): boolean {
+  const scheme = Array.from(href, (char) => (char.charCodeAt(0) <= 0x20 ? "" : char)).join("").toLowerCase();
+  return scheme.startsWith("javascript:") || scheme.startsWith("vbscript:") || scheme.startsWith("data:");
 }
 
 /**
