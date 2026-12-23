@@ -17,7 +17,7 @@ import type { DestinationSource, NoteDestination } from "../export/remembered";
 import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
 import { customizePreset } from "../presets/customize";
-import { PAPER_SIZE_IDS, PAPER_SIZES } from "../presets/page";
+import { DEFAULT_PAGE_NUMBER_FORMAT, PAGE_NUMBER_POSITIONS, PAPER_SIZE_IDS, PAPER_SIZES } from "../presets/page";
 import type { FontRole, Orientation, PageNumberPosition, PaperSize } from "../presets/types";
 import type { PdfEngine, ZExporterSettings } from "../settings";
 import { FontSuggest } from "./font-suggest";
@@ -46,8 +46,8 @@ export interface ExportChoice {
 
 /** Rows whose fields line up in one column of equal width; see styles.css. */
 const FIELD_CLASS = "z-exporter-field";
-/** How long typing in a font field pauses before the preview follows, in milliseconds. */
-const FONT_PREVIEW_DELAY_MS = 500;
+/** How long typing in a field pauses before the preview follows, in milliseconds. */
+const TYPING_PREVIEW_DELAY_MS = 500;
 
 /** Field rows, indented so they sit inside the dialog's sections. */
 const SECTION_ROW_CLASS = "z-exporter-section-row";
@@ -85,6 +85,16 @@ const ORIENTATION_LABELS: Record<Orientation, string> = {
   landscape: "Landscape",
 };
 
+const PAGE_NUMBER_LABELS: Record<PageNumberPosition, string> = {
+  none: "None",
+  "top-left": "Top left",
+  "top-center": "Top center",
+  "top-right": "Top right",
+  "bottom-left": "Bottom left",
+  "bottom-center": "Bottom center",
+  "bottom-right": "Bottom right",
+};
+
 export function vaultBasePath(app: App): string {
   return app.vault.adapter instanceof FileSystemAdapter ? app.vault.adapter.getBasePath() : "";
 }
@@ -112,6 +122,8 @@ export class ExportModal extends Modal {
   private pageSizingRow?: HTMLElement;
   private pageHeading?: Setting;
   private readonly pageRows: Setting[] = [];
+  /** The page number format, which means nothing while pages go unnumbered. */
+  private numberFormatRow?: Setting;
   private preview?: ExportPreview;
 
   constructor(
@@ -257,7 +269,33 @@ export class ExportModal extends Modal {
           this.refreshPreview();
         });
       });
-    this.pageRows.push(sizeSetting, orientationSetting);
+    const numbersSetting = new Setting(contentEl)
+      .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
+      .setName("Page numbers")
+      .addDropdown((dropdown) => {
+        for (const position of PAGE_NUMBER_POSITIONS) dropdown.addOption(position, PAGE_NUMBER_LABELS[position]);
+        dropdown.setValue(this.pageNumberPosition).onChange((value) => {
+          this.pageNumberPosition = value as PageNumberPosition;
+          this.showFormatRows();
+          this.refreshPreview();
+        });
+      });
+    this.numberFormatRow = new Setting(contentEl)
+      .setClass(FIELD_CLASS)
+      .setClass(SECTION_ROW_CLASS)
+      .setName("Number format")
+      .setDesc("{page} is the page, {total} the number of pages.")
+      .addText((text) =>
+        text
+          .setPlaceholder(DEFAULT_PAGE_NUMBER_FORMAT)
+          .setValue(this.pageNumberFormat)
+          .onChange((value) => {
+            this.pageNumberFormat = value;
+            this.refreshPreview(TYPING_PREVIEW_DELAY_MS);
+          }),
+      );
+    this.pageRows.push(sizeSetting, orientationSetting, numbersSetting);
     this.showFormatRows();
 
     new Setting(contentEl).setName("Fonts").setDesc("Empty fields use the preset's fonts.").setHeading();
@@ -266,7 +304,7 @@ export class ExportModal extends Modal {
         text.setValue(this.fonts[field.role]).onChange((value) => {
           this.fonts[field.role] = value;
           void this.refreshFontWarning();
-          this.refreshPreview(FONT_PREVIEW_DELAY_MS);
+          this.refreshPreview(TYPING_PREVIEW_DELAY_MS);
         });
         this.fontInputs.set(field.role, text.inputEl);
         new FontSuggest(this.app, text.inputEl, field.monospace);
@@ -381,6 +419,8 @@ export class ExportModal extends Modal {
     const paged = this.paged();
     this.pageHeading?.setDesc(paged ? PAGE_HINT : NO_PAGE_HINT).settingEl.toggleClass(UNAVAILABLE_CLASS, !paged);
     for (const row of this.pageRows) row.setDisabled(!paged).settingEl.toggleClass(UNAVAILABLE_CLASS, !paged);
+    const numbered = paged && this.pageNumberPosition !== "none";
+    this.numberFormatRow?.setDisabled(!numbered).settingEl.toggleClass(UNAVAILABLE_CLASS, !numbered);
   }
 
   /** Shows the selected preset's fonts as placeholders, so an empty field says what it means. */
