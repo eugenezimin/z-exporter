@@ -1,6 +1,7 @@
 // Walks the HTML that Obsidian's MarkdownRenderer produced and builds the intermediate model.
 // It decides what each element is from tags and classes; the preset later decides how it looks.
 
+import { isBlockReference } from "../model/headings";
 import type {
   Block,
   CellAlignment,
@@ -289,8 +290,11 @@ function walkInline(node: Node, marks: Marks): Inline[] {
 function linkMarks(a: Element, marks: Marks): Marks {
   if (a.classList.contains("internal-link")) {
     const target = (a.getAttribute("data-href") || a.getAttribute("href") || "").trim();
-    // Links to a heading of this note can navigate the PDF and the HTML page; links to other notes can't.
-    return target.startsWith("#") ? { ...marks, internalLink: true, href: target } : { ...marks, internalLink: true };
+    // Links to a heading of this note can navigate every export; links to other notes can't, and
+    // neither can block references, since the exported document doesn't mark its blocks.
+    return target.startsWith("#") && !isBlockReference(target)
+      ? { ...marks, internalLink: true, href: target }
+      : { ...marks, internalLink: true };
   }
   // Tags and footnotes are anchors Obsidian styles as links, but their targets are Obsidian's own.
   if (a.classList.contains("tag") || a.classList.contains("footnote-link")) return marks;

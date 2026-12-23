@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findHeading, headingSlug, normalizeHeading } from "../src/model/headings";
+import { findHeading, headingSlug, isBlockReference, normalizeHeading } from "../src/model/headings";
 
 const headings = [
   { level: 1, title: "Intro", extra: 1 },
@@ -31,5 +31,15 @@ describe("headings", () => {
     ];
     expect(findHeading(nested, "Plan#Steps#Details")).toEqual({ level: 3, title: "Details" });
     expect(findHeading(nested, "Plan#Missing#Details")).toBeUndefined();
+  });
+
+  it("tells block references from heading links and never matches them to a heading", () => {
+    expect(isBlockReference("^a1b2c3")).toBe(true);
+    expect(isBlockReference("Plan#^a1b2c3")).toBe(true);
+    expect(isBlockReference("Plan#Steps")).toBe(false);
+    expect(isBlockReference("Costs ^ benefits")).toBe(false);
+    // Obsidian ignores the caret when it compares headings, so without the check "^intro" would find "Intro".
+    expect(findHeading(headings, "^intro")).toBeUndefined();
+    expect(findHeading(headings, "Intro")).toBe(headings[0]);
   });
 });

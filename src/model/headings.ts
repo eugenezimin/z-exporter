@@ -21,8 +21,17 @@ export function normalizeHeading(text: string): string {
   return text.normalize("NFC").replace(PUNCTUATION, " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-/** The heading a `#Heading` or `#Parent#Child` link target points at, if the note has one. */
+/** Whether a link target such as `#^a1b2c3` points at a block of a note rather than at a heading. */
+export function isBlockReference(target: string): boolean {
+  return target.split("#").some((part) => part.trim().startsWith("^"));
+}
+
+/**
+ * The heading a `#Heading` or `#Parent#Child` link target points at, if the note has one. A block
+ * reference never names a heading, even when a heading's text matches the block's id.
+ */
 export function findHeading<T extends HeadingLike>(headings: readonly T[], target: string): T | undefined {
+  if (isBlockReference(target)) return undefined;
   const parts = target
     .split("#")
     .map(normalizeHeading)

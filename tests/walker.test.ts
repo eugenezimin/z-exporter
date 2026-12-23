@@ -97,6 +97,14 @@ describe("walkBlocks", () => {
     ]);
   });
 
+  it("leaves block references styled as links but without a target", () => {
+    const [paragraph] = walk(`<p><a class="internal-link" data-href="#^a1b2c3" href="#^a1b2c3">the block</a></p>`);
+    expect(paragraph).toEqual({
+      kind: "paragraph",
+      content: [{ kind: "text", text: "the block", marks: { internalLink: true } }],
+    });
+  });
+
   it("keeps the heading target of a link into the same note, with or without a custom text", () => {
     const [paragraph] = walk(`<p><a class="internal-link" data-href="#Export existing certificates chain and key in p12 format" href="#Export existing certificates chain and key in p12 format">Export existing certificates chain and key in p12 format</a>
       <a class="internal-link" data-href="#Export existing certificates chain and key in p12 format" href="#Export existing certificates chain and key in p12 format">some text</a></p>`);
