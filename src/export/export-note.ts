@@ -128,7 +128,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
     data = writePdf(laid, { title: file.basename });
   } else if (format === "pdf") {
     stage("laying out the PDF");
-    const html = writeHtml(model, preset, writeOptions);
+    const html = writeHtml(model, preset, { ...writeOptions, pageNumbers: false });
     stage("printing the PDF");
     data = await printHtmlToPdf(html, preset);
   } else if (format === "html") {

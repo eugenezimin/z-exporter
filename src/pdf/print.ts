@@ -3,6 +3,7 @@
 
 import { printPage } from "../compile/css";
 import type { Preset } from "../presets/types";
+import { pageNumberTemplates } from "./print-templates";
 import { waitUntil, withTimeout } from "../util/async";
 
 interface WebviewElement extends HTMLElement {
@@ -28,6 +29,7 @@ function once(target: HTMLElement, event: string): Promise<void> {
 export async function printHtmlToPdf(html: string, preset: Preset): Promise<Uint8Array> {
   const page = printPage(preset);
   const [top, right, bottom, left] = page.margins;
+  const numbers = pageNumberTemplates(preset);
   // Chromium stops rendering pages it considers hidden, so the webview stays inside the window,
   // fully transparent and behind everything (see styles.css), with background throttling off.
   const webview = createEl("webview", {
@@ -67,7 +69,8 @@ export async function printHtmlToPdf(html: string, preset: Preset): Promise<Uint
           bottom: bottom / POINTS_PER_INCH,
           left: left / POINTS_PER_INCH,
         },
-        displayHeaderFooter: false,
+        // Chromium draws the page numbers itself; the page's CSS leaves them out (see compileCss).
+        ...(numbers ? { displayHeaderFooter: true, ...numbers } : { displayHeaderFooter: false }),
         generateDocumentOutline: true,
         generateTaggedPDF: true,
       }),
