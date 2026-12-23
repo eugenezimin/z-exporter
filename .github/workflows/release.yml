@@ -138,3 +138,21 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::notice::$id is not listed yet; submit it once at https://community.obsidian.md"
           fi
+
+  website:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      # INCLOUDS_DEV_TOKEN is a fine-grained token that may only write the Actions of
+      # eugenezimin/inclouds.dev. The website also checks for releases every six hours, so a
+      # missing or expired token only delays the update and never fails a release.
+      - name: Ask inclouds.dev to show the new version
+        env:
+          GH_TOKEN: ${{ secrets.INCLOUDS_DEV_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::INCLOUDS_DEV_TOKEN is not set, so inclouds.dev will show this version at its next scheduled check"
+          elif ! gh workflow run releases.yml --repo eugenezimin/inclouds.dev --ref main; then
+            echo "::warning::Could not start the update of inclouds.dev, which will show this version at its next scheduled check"
+          fi
