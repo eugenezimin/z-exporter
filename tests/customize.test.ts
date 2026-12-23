@@ -23,10 +23,28 @@ describe("customizePreset", () => {
     expect(customizePreset(PLAIN, { paperSize: "" }).page.size).toBe("A4");
   });
 
+  it("places page numbers on request, with the number alone when the format is empty", () => {
+    expect(customizePreset(PLAIN, {}).pageNumbers).toEqual(PLAIN.pageNumbers);
+    expect(customizePreset(PLAIN, { pageNumberPosition: "top-right", pageNumberFormat: "Page {page} of {total}" }).pageNumbers).toEqual({
+      ...PLAIN.pageNumbers,
+      position: "top-right",
+      format: "Page {page} of {total}",
+    });
+    expect(customizePreset(PLAIN, { pageNumberFormat: "   " }).pageNumbers.format).toBe("{page}");
+  });
+
   it("leaves the original preset untouched", () => {
-    customizePreset(PLAIN, { fonts: { body: "Georgia" }, justify: true, paperSize: "A3", orientation: "landscape" });
+    customizePreset(PLAIN, {
+      fonts: { body: "Georgia" },
+      justify: true,
+      paperSize: "A3",
+      orientation: "landscape",
+      pageNumberPosition: "bottom-center",
+      pageNumberFormat: "– {page} –",
+    });
     expect(PLAIN.fonts.body).toBe("Arial");
     expect(PLAIN.body.align).toBe("left");
     expect(PLAIN.page).toEqual({ size: "A4", margins: [72, 72, 72, 72] });
+    expect(PLAIN.pageNumbers).toMatchObject({ position: "none", format: "{page}" });
   });
 });

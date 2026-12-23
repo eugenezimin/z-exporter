@@ -17,6 +17,8 @@ describe("loadSettings", () => {
       paperSize: "",
       orientation: "portrait",
       htmlPageSizing: true,
+      pageNumberPosition: "none",
+      pageNumberFormat: "{page}",
       destinations: { notes: {}, folders: {} },
     });
   });
@@ -39,6 +41,17 @@ describe("loadSettings", () => {
   it("falls back to the default PDF engine when a saved value is no longer offered", () => {
     expect(loadSettings({ pdfEngine: "chromium" as never }).pdfEngine).toBe("builtin");
     expect(loadSettings({ pdfEngine: "chrome" }).pdfEngine).toBe("chrome");
+  });
+
+  it("keeps saved page numbers and drops a position it doesn't know", () => {
+    expect(loadSettings({ pageNumberPosition: "bottom-right", pageNumberFormat: "Page {page} of {total}" })).toMatchObject({
+      pageNumberPosition: "bottom-right",
+      pageNumberFormat: "Page {page} of {total}",
+    });
+    expect(loadSettings({ pageNumberPosition: "middle" as never, pageNumberFormat: 3 as never })).toMatchObject({
+      pageNumberPosition: "none",
+      pageNumberFormat: "{page}",
+    });
   });
 
   it("keeps a saved paper and orientation and drops values it doesn't know", () => {

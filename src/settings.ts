@@ -1,8 +1,8 @@
 import type { ImageSizing } from "./layout/pictures";
 import { EXPORT_FORMATS, type ExportFormat } from "./export/destination";
 import { emptyDestinations, type RememberedDestinations } from "./export/remembered";
-import { ORIENTATIONS, PAPER_SIZE_IDS } from "./presets/page";
-import type { FontRole, Orientation, PaperSize } from "./presets/types";
+import { DEFAULT_PAGE_NUMBER_FORMAT, ORIENTATIONS, PAGE_NUMBER_POSITIONS, PAPER_SIZE_IDS } from "./presets/page";
+import type { FontRole, Orientation, PageNumberPosition, PaperSize } from "./presets/types";
 
 /** Who draws the PDF: Z-Exporter's own layout and writer, or Chrome (the Chromium inside Obsidian). */
 export type PdfEngine = "builtin" | "chrome";
@@ -24,6 +24,10 @@ export interface ZExporterSettings {
   orientation: Orientation;
   /** Lays an HTML export out on the page, as a sheet of paper; off, it fills the browser window. */
   htmlPageSizing: boolean;
+  /** Where page numbers go on paged exports; "none" leaves pages unnumbered. */
+  pageNumberPosition: PageNumberPosition;
+  /** What each page number says, with {page} and {total} standing for the page and the page count. */
+  pageNumberFormat: string;
   /** Destinations picked on purpose, offered again for the same note or folder. */
   destinations: RememberedDestinations;
 }
@@ -38,6 +42,8 @@ export const DEFAULT_SETTINGS: ZExporterSettings = {
   paperSize: "",
   orientation: "portrait",
   htmlPageSizing: true,
+  pageNumberPosition: "none",
+  pageNumberFormat: DEFAULT_PAGE_NUMBER_FORMAT,
   destinations: emptyDestinations(),
 };
 
@@ -52,6 +58,10 @@ export function loadSettings(saved: Partial<ZExporterSettings> | null): ZExporte
     paperSize: PAPER_SIZE_IDS.includes(saved?.paperSize as PaperSize) ? saved!.paperSize! : DEFAULT_SETTINGS.paperSize,
     orientation: ORIENTATIONS.includes(saved?.orientation as Orientation) ? saved!.orientation! : DEFAULT_SETTINGS.orientation,
     htmlPageSizing: typeof saved?.htmlPageSizing === "boolean" ? saved.htmlPageSizing : DEFAULT_SETTINGS.htmlPageSizing,
+    pageNumberPosition: PAGE_NUMBER_POSITIONS.includes(saved?.pageNumberPosition as PageNumberPosition)
+      ? saved!.pageNumberPosition!
+      : DEFAULT_SETTINGS.pageNumberPosition,
+    pageNumberFormat: typeof saved?.pageNumberFormat === "string" ? saved.pageNumberFormat : DEFAULT_SETTINGS.pageNumberFormat,
     fonts: { ...DEFAULT_SETTINGS.fonts, ...saved?.fonts },
     destinations: {
       notes: { ...saved?.destinations?.notes },

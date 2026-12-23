@@ -18,7 +18,7 @@ import { systemFonts } from "../fonts/system-fonts";
 import { BUILTIN_PRESETS, findPreset } from "../presets/builtin";
 import { customizePreset } from "../presets/customize";
 import { PAPER_SIZE_IDS, PAPER_SIZES } from "../presets/page";
-import type { FontRole, Orientation, PaperSize } from "../presets/types";
+import type { FontRole, Orientation, PageNumberPosition, PaperSize } from "../presets/types";
 import type { PdfEngine, ZExporterSettings } from "../settings";
 import { FontSuggest } from "./font-suggest";
 import { FolderSuggest } from "./folder-suggest";
@@ -36,6 +36,8 @@ export interface ExportChoice {
   paperSize: PaperSize | "";
   orientation: Orientation;
   htmlPageSizing: boolean;
+  pageNumberPosition: PageNumberPosition;
+  pageNumberFormat: string;
   /** The folder and file name as entered, which the plugin remembers. */
   folder: string;
   fileName: string;
@@ -97,6 +99,8 @@ export class ExportModal extends Modal {
   private paperSize: PaperSize | "";
   private orientation: Orientation;
   private htmlPageSizing: boolean;
+  private pageNumberPosition: PageNumberPosition;
+  private pageNumberFormat: string;
   private folder: string;
   private fileName: string;
   private warningEl!: HTMLElement;
@@ -127,6 +131,8 @@ export class ExportModal extends Modal {
     this.paperSize = settings.paperSize;
     this.orientation = settings.orientation;
     this.htmlPageSizing = settings.htmlPageSizing;
+    this.pageNumberPosition = settings.pageNumberPosition;
+    this.pageNumberFormat = settings.pageNumberFormat;
     this.folder = initial.folder;
     this.fileName = outputFileName(initial.fileName, this.format);
   }
@@ -357,6 +363,8 @@ export class ExportModal extends Modal {
       justify: this.justify,
       paperSize: this.paperSize,
       orientation: this.orientation,
+      pageNumberPosition: this.pageNumberPosition,
+      pageNumberFormat: this.pageNumberFormat,
     });
     this.preview?.update(preset, this.imageSizing, this.paged(), delay);
   }
@@ -420,6 +428,8 @@ export class ExportModal extends Modal {
       paperSize: this.paperSize,
       orientation: this.orientation,
       htmlPageSizing: this.htmlPageSizing,
+      pageNumberPosition: this.pageNumberPosition,
+      pageNumberFormat: this.pageNumberFormat,
       folder: this.folder,
       fileName: baseFileName(this.fileName),
       destination: this.destination(),

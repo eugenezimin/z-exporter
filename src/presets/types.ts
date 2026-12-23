@@ -13,6 +13,16 @@ export type PaperSize = "A3" | "A4" | "A5" | "B5" | "Letter" | "Legal" | "Tabloi
 
 export type Orientation = "portrait" | "landscape";
 
+/** Where page numbers sit: nowhere, or at the left, center or right of the top or bottom margin. */
+export type PageNumberPosition =
+  | "none"
+  | "top-left"
+  | "top-center"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right";
+
 export interface HeadingStyle {
   size: number;
   bold: boolean;
@@ -106,5 +116,13 @@ export interface Preset {
   };
   image: {
     align: "left" | "center";
+  };
+  /** Page numbers, set in the body font halfway between the paper's edge and the text. */
+  pageNumbers: {
+    position: PageNumberPosition;
+    /** The text of each number, where {page} stands for the page and {total} for the number of pages. */
+    format: string;
+    size: number;
+    color: ColorRef;
   };
 }

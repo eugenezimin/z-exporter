@@ -72,6 +72,7 @@ export const PLAIN: Preset = {
   },
   rule: { color: "border", width: 1, spaceBefore: 12, spaceAfter: 12 },
   image: { align: "center" },
+  pageNumbers: { position: "none", format: "{page}", size: 9, color: "muted" },
 };
 
 // A book-like look: serif text, generous leading, quiet navy headings and open tables.
@@ -140,6 +141,7 @@ const CLASSIC: Preset = {
   },
   rule: { color: "border", width: 0.75, spaceBefore: 14, spaceAfter: 14 },
   image: { align: "center" },
+  pageNumbers: { position: "none", format: "{page}", size: 9.5, color: "muted" },
 };
 
 // A corporate report look: compact sans-serif text, blue headings and solid blue table headers.
@@ -209,6 +211,7 @@ const REPORT: Preset = {
   },
   rule: { color: "heading", width: 1.5, spaceBefore: 10, spaceAfter: 10 },
   image: { align: "center" },
+  pageNumbers: { position: "none", format: "{page}", size: 9, color: "muted" },
 };
 
 // A paper or thesis look: Times New Roman at 12 pt, black headings and black-ruled tables.
@@ -279,6 +282,7 @@ const ACADEMIC: Preset = {
   },
   rule: { color: "border", width: 0.5, spaceBefore: 12, spaceAfter: 12 },
   image: { align: "center" },
+  pageNumbers: { position: "none", format: "{page}", size: 10, color: "muted" },
 };
 
 // A clean, friendly look: Tahoma text, Verdana headings and a teal palette.
@@ -348,6 +352,7 @@ const MODERN: Preset = {
   },
   rule: { color: "accent", width: 1.25, spaceBefore: 12, spaceAfter: 12 },
   image: { align: "center" },
+  pageNumbers: { position: "none", format: "{page}", size: 9, color: "muted" },
 };
 
 // A look for engineering documents: Arial text, slate headings, dark code blocks and table headers.
@@ -421,6 +426,7 @@ const TECHNICAL: Preset = {
   },
   rule: { color: "border", width: 1, spaceBefore: 10, spaceAfter: 10 },
   image: { align: "center" },
+  pageNumbers: { position: "none", format: "{page}", size: 9, color: "muted" },
 };
 
 // A dense look for long documents: small Arial, tight spacing and narrow margins.
@@ -477,6 +483,7 @@ const COMPACT: Preset = {
   },
   rule: { color: "border", width: 0.75, spaceBefore: 6, spaceAfter: 6 },
   image: { align: "center" },
+  pageNumbers: { position: "none", format: "{page}", size: 8, color: "muted" },
 };
 
 export const BUILTIN_PRESETS: readonly Preset[] = [PLAIN, CLASSIC, REPORT, ACADEMIC, MODERN, TECHNICAL, COMPACT];

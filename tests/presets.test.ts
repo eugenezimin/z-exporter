@@ -47,6 +47,13 @@ describe("built-in presets", () => {
     }
   });
 
+  it.each(BUILTIN_PRESETS.map((preset) => [preset.name, preset] as const))("%s leaves pages unnumbered and numbers fit the margin", (_, preset) => {
+    expect(preset.pageNumbers).toMatchObject({ position: "none", format: "{page}" });
+    expect(preset.pageNumbers.size).toBeLessThan(preset.body.size);
+    expect(preset.pageNumbers.size * 2).toBeLessThan(Math.min(preset.page.margins[0], preset.page.margins[2]));
+    expect(() => resolveColor(preset, preset.pageNumbers.color)).not.toThrow();
+  });
+
   it("are found by id, falling back to Plain", () => {
     expect(findPreset("classic").name).toBe("Classic");
     expect(findPreset("gone")).toBe(PLAIN);

@@ -1,7 +1,7 @@
 // Paper sizes and page orientation. Sizes are in twips (1/20 pt), portrait, rounded as Word rounds them,
 // so the Word file asks for exactly the paper Word offers and both PDF engines lay out the same page.
 
-import type { Orientation, PaperSize, Preset } from "./types";
+import type { Orientation, PageNumberPosition, PaperSize, Preset } from "./types";
 
 export interface PaperDimensions {
   /** Portrait width and height in twips. */
@@ -25,6 +25,19 @@ export const PAPER_SIZES: Record<PaperSize, PaperDimensions> = {
 export const PAPER_SIZE_IDS = Object.keys(PAPER_SIZES) as PaperSize[];
 
 export const ORIENTATIONS: readonly Orientation[] = ["portrait", "landscape"];
+
+export const PAGE_NUMBER_POSITIONS: readonly PageNumberPosition[] = [
+  "none",
+  "top-left",
+  "top-center",
+  "top-right",
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
+];
+
+/** What a page number says when no format is given: the page number alone. */
+export const DEFAULT_PAGE_NUMBER_FORMAT = "{page}";
 
 /** The page's width and height in twips, turned when the page is landscape. */
 export function pageTwips(page: Preset["page"]): { width: number; height: number } {
