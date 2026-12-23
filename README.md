@@ -32,6 +32,7 @@ Z-Exporter is an Obsidian plugin that exports notes to Word (.docx), PDF and HTM
 - Text, heading and monospace fonts chosen over the preset's, with suggestions from the fonts installed on your computer, while an empty field keeps the preset's font.
 - Body text left as in the note or justified.
 - A3, A4, A5, B5, Letter, Legal, Tabloid or Executive paper, upright or turned to landscape, with the preset's margins.
+- Page numbers at the left, center or right of the top or bottom margin, as the number alone or in a format of your own such as `Page {page} of {total}`, kept in Word as live page fields and printed from an HTML page by Chrome, Edge and other browsers built on Chromium.
 - Code colors kept in Word as named character styles such as "Code Keyword" and "Code Comment", so changing one style recolors every keyword or comment in the document.
 
 ### The export dialog
@@ -39,6 +40,7 @@ Z-Exporter is an Obsidian plugin that exports notes to Word (.docx), PDF and HTM
 - "Z-Exporter: Export current note to Word, PDF or HTML…" in the command palette and "Export…" in a note's file menu.
 - A preview of the pages beside the choices, redrawn whenever a choice changes, and enlarged to a readable size when a page is clicked.
 - A preview of the web page itself when an HTML page doesn't keep page sizing, with the paper choices greyed out and a button that opens the page at full size.
+- One size for the dialog whatever you choose, since a choice that doesn't apply to the format is greyed out rather than hidden.
 - A destination next to the note by default, or in any vault folder or at an absolute path outside the vault, with a warning before an existing file is replaced.
 - Choices remembered between exports, including the destination picked for a note or for the notes in its folder.
 - "Export current note with last settings", which repeats the last export without opening the dialog.
