@@ -20,7 +20,7 @@ import { systemFontSource } from "../pdf/system-font-source";
 import { writePdf } from "../pdf/writer";
 import { layoutDocument } from "../typeset/document";
 import { renderNote } from "../render/render";
-import { walkBlocks } from "../walk/walker";
+import { localizeSelfLinks, walkBlocks } from "../walk/walker";
 import type { PdfEngine } from "../settings";
 import type { Destination, ExportFormat } from "./destination";
 import { loadImages } from "./load-images";
@@ -70,6 +70,7 @@ export async function prepareNote(
   const rendered = await renderNote(app, markdown, file.path, textWidth);
   let blocks;
   try {
+    localizeSelfLinks(rendered.root, (linkpath) => resolvesTo(app, linkpath, file));
     blocks = walkBlocks(rendered.root);
   } finally {
     rendered.dispose();
@@ -142,6 +143,13 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   await save(app, destination, data);
   stage("done");
   return { path: destination.path, missingImages, substitutions };
+}
+
+/** Whether a link path resolves to this file, as Obsidian resolves it from the file itself. */
+function resolvesTo(app: App, linkpath: string, file: TFile): boolean {
+  const resolve = (path: string) => app.metadataCache.getFirstLinkpathDest(path, file.path)?.path;
+  // A Markdown link may spell out the extension, as in [text](Note.md#Heading).
+  return (resolve(linkpath) ?? (linkpath.endsWith(".md") ? resolve(linkpath.slice(0, -3)) : undefined)) === file.path;
 }
 
 /** The note's own folder, where exports go unless the user picks another. */

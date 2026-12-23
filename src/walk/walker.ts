@@ -103,6 +103,34 @@ function isElement(node: Node): node is Element {
   return node.nodeType === 1;
 }
 
+/** A link part decoded from a Markdown link's URL encoding, or left as written when it isn't encoded. */
+function decodeLinkPart(part: string): string {
+  if (!part.includes("%")) return part;
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+
+/**
+ * Rewrites links that name the exported note itself, such as [[This note#Heading]], into the
+ * "#Heading" form that [[#Heading]] renders as, so they navigate the export in the same way.
+ * `isThisNote` says whether a link path, without its "#" part, resolves to the exported note.
+ */
+export function localizeSelfLinks(root: Element, isThisNote: (linkpath: string) => boolean): void {
+  for (const a of Array.from(root.querySelectorAll("a.internal-link"))) {
+    const target = (a.getAttribute("data-href") || a.getAttribute("href") || "").trim();
+    const hash = target.indexOf("#");
+    // A target starting with "#" already points into this note, and one without "#" names no heading.
+    if (hash <= 0 || hash === target.length - 1) continue;
+    if (!isThisNote(decodeLinkPart(target.slice(0, hash)))) continue;
+    const subpath = decodeLinkPart(target.slice(hash));
+    a.setAttribute("data-href", subpath);
+    a.setAttribute("href", subpath);
+  }
+}
+
 export function walkBlocks(root: Element): Block[] {
   const blocks: Block[] = [];
   // Loose inline content between blocks (for example text directly inside a list item) gathers here.

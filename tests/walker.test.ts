@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { walkBlocks } from "../src/walk/walker";
+import { localizeSelfLinks, walkBlocks } from "../src/walk/walker";
 
 function walk(html: string) {
   const root = document.createElement("div");
@@ -268,3 +268,59 @@ two --&gt;</span>
     expect(paragraph).toMatchObject({ content: [{ kind: "image", sized: false }] });
   });
 });
+
+describe("localizeSelfLinks", () => {
+  const targets = (html: string, isThisNote = (path: string) => ["Plan", "Folder/Plan", "Plan.md", "My plan.md"].includes(path)) => {
+    const root = document.createElement("div");
+    root.innerHTML = html;
+    localizeSelfLinks(root, isThisNote);
+    return Array.from(root.querySelectorAll("a"), (a) => [a.getAttribute("data-href"), a.getAttribute("href")]);
+  };
+
+  it("turns links that name this note into links to its headings", () => {
+    expect(
+      targets(`
+        <a class="internal-link" data-href="Plan#Steps" href="Plan#Steps">a</a>
+        <a class="internal-link" data-href="Folder/Plan#Steps#Details" href="Folder/Plan#Steps#Details">b</a>
+        <a class="internal-link" data-href="Plan#^a1b2c3" href="Plan#^a1b2c3">c</a>
+      `),
+    ).toEqual([
+      ["#Steps", "#Steps"],
+      ["#Steps#Details", "#Steps#Details"],
+      ["#^a1b2c3", "#^a1b2c3"],
+    ]);
+  });
+
+  it("decodes Markdown links that spell out the file and encode their spaces", () => {
+    expect(targets(`<a class="internal-link" data-href="My%20plan.md#Next%20steps" href="My%20plan.md#Next%20steps">a</a>`)).toEqual([
+      ["#Next steps", "#Next steps"],
+    ]);
+    expect(targets(`<a class="internal-link" data-href="Plan#100% done" href="Plan#100% done">a</a>`)).toEqual([["#100% done", "#100% done"]]);
+  });
+
+  it("leaves links to other notes, to the note as a whole and external links as they are", () => {
+    const html = `
+      <a class="internal-link" data-href="Other#Steps" href="Other#Steps">a</a>
+      <a class="internal-link" data-href="Plan" href="Plan">b</a>
+      <a class="internal-link" data-href="Plan#" href="Plan#">c</a>
+      <a class="internal-link" data-href="#Steps" href="#Steps">d</a>
+      <a class="external-link" href="https://example.com/Plan#Steps">e</a>`;
+    expect(targets(html)).toEqual([
+      ["Other#Steps", "Other#Steps"],
+      ["Plan", "Plan"],
+      ["Plan#", "Plan#"],
+      ["#Steps", "#Steps"],
+      [null, "https://example.com/Plan#Steps"],
+    ]);
+  });
+
+  it("makes a link that names this note navigate like a link written without the name", () => {
+    const root = document.createElement("div");
+    root.innerHTML = `<p><a class="internal-link" data-href="Plan#Steps" href="Plan#Steps">Steps</a></p>`;
+    localizeSelfLinks(root, (path) => path === "Plan");
+    expect(walkBlocks(root)).toEqual([
+      { kind: "paragraph", content: [{ kind: "text", text: "Steps", marks: { internalLink: true, href: "#Steps" } }] },
+    ]);
+  });
+});
+
