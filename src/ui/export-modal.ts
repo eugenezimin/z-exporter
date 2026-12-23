@@ -59,7 +59,7 @@ const SLOT_HIDDEN_CLASS = "z-exporter-slot-hidden";
 /** A warning given room for two lines instead of one; see styles.css. */
 const TWO_LINE_WARNING_CLASS = "is-two-lines";
 
-const ENGINE_HINT = "Built-in lays the pages out as the preview shows them; Chrome prints the HTML page.";
+const ENGINE_HINT = "Built-in matches the preview.";
 const NO_ENGINE_HINT = "Only a PDF has a choice of engine.";
 
 const PAGE_HINT = "Margins come from the preset.";
@@ -202,7 +202,7 @@ export class ExportModal extends Modal {
     this.pageSizingRow = new Setting(slot)
       .setClass(SECTION_ROW_CLASS)
       .setName("Keep page sizing")
-      .setDesc("Off fills the browser window, with no paper size, margins or page breaks.")
+      .setDesc("Off fills the browser window.")
       .addToggle((toggle) =>
         toggle.setValue(this.htmlPageSizing).onChange((value) => {
           this.htmlPageSizing = value;
@@ -296,7 +296,7 @@ export class ExportModal extends Modal {
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
       .setName("Number format")
-      .setDesc("{page} is the page, {total} the number of pages.")
+      .setDesc("Use {page} and {total} to format")
       .addText((text) =>
         text
           .setPlaceholder(DEFAULT_PAGE_NUMBER_FORMAT)
