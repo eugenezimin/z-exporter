@@ -53,6 +53,14 @@ const TYPING_PREVIEW_DELAY_MS = 500;
 const SECTION_ROW_CLASS = "z-exporter-section-row";
 /** Rows shown greyed out because the current choices make them meaningless; see styles.css. */
 const UNAVAILABLE_CLASS = "z-exporter-unavailable";
+/** The spot shared by the PDF engine and HTML page sizing rows, and the row of the two not shown there. */
+const FORMAT_SLOT_CLASS = "z-exporter-format-slot";
+const SLOT_HIDDEN_CLASS = "z-exporter-slot-hidden";
+/** A warning given room for two lines instead of one; see styles.css. */
+const TWO_LINE_WARNING_CLASS = "is-two-lines";
+
+const ENGINE_HINT = "Built-in lays the pages out as the preview shows them; Chrome prints the HTML page.";
+const NO_ENGINE_HINT = "Only a PDF has a choice of engine.";
 
 const PAGE_HINT = "Margins come from the preset.";
 const NO_PAGE_HINT = "Not used by an HTML page without page sizing.";
@@ -118,7 +126,7 @@ export class ExportModal extends Modal {
   private readonly fontInputs = new Map<FontRole, HTMLInputElement>();
   private presetPaperOption?: HTMLOptionElement;
   /** Rows that apply to one format only, or to pages only. */
-  private engineRow?: HTMLElement;
+  private engineRow?: Setting;
   private pageSizingRow?: HTMLElement;
   private pageHeading?: Setting;
   private readonly pageRows: Setting[] = [];
@@ -174,21 +182,24 @@ export class ExportModal extends Modal {
         });
       });
 
-    // Only PDFs have a choice of engine.
-    this.engineRow = new Setting(contentEl)
+    // The choice that belongs to the format shares one spot: HTML's page sizing, or else the PDF
+    // engine, greyed out for Word. The spot is as tall as the taller row, so the dialog keeps its
+    // height whichever format is chosen.
+    const slot = contentEl.createDiv({ cls: FORMAT_SLOT_CLASS });
+    this.engineRow = new Setting(slot)
       .setClass(FIELD_CLASS)
       .setClass(SECTION_ROW_CLASS)
       .setName("PDF engine")
+      .setDesc(ENGINE_HINT)
       .addDropdown((dropdown) =>
         dropdown
           .addOption("builtin", "Built-in")
           .addOption("chrome", "Chrome")
           .setValue(this.pdfEngine)
           .onChange((value) => (this.pdfEngine = value as PdfEngine)),
-      ).settingEl;
+      );
 
-    // Only HTML can do without pages.
-    this.pageSizingRow = new Setting(contentEl)
+    this.pageSizingRow = new Setting(slot)
       .setClass(SECTION_ROW_CLASS)
       .setName("Keep page sizing")
       .setDesc("Off fills the browser window, with no paper size, margins or page breaks.")
@@ -310,7 +321,7 @@ export class ExportModal extends Modal {
         new FontSuggest(this.app, text.inputEl, field.monospace);
       });
     }
-    this.fontWarningEl = contentEl.createDiv({ cls: "mod-warning z-exporter-warning" });
+    this.fontWarningEl = contentEl.createDiv({ cls: `mod-warning z-exporter-warning ${TWO_LINE_WARNING_CLASS}` });
     this.showPresetFonts();
     void this.refreshFontWarning();
 
@@ -412,10 +423,19 @@ export class ExportModal extends Modal {
     return this.format !== "html" || this.htmlPageSizing;
   }
 
-  /** Shows the rows that apply to the chosen format, and greys out the page rows when there are no pages. */
+  /**
+   * Shows the format's own row in the spot the formats share, and greys out what the choices make
+   * meaningless: the PDF engine for Word, the page rows when there are no pages, and the number
+   * format when pages go unnumbered. Nothing is added or removed, so the dialog keeps its height.
+   */
   private showFormatRows(): void {
-    this.engineRow?.toggle(this.format === "pdf");
-    this.pageSizingRow?.toggle(this.format === "html");
+    const pdf = this.format === "pdf";
+    const html = this.format === "html";
+    if (this.engineRow) {
+      showInSlot(this.engineRow.settingEl, !html);
+      this.engineRow.setDisabled(!pdf).setDesc(pdf ? ENGINE_HINT : NO_ENGINE_HINT).settingEl.toggleClass(UNAVAILABLE_CLASS, !pdf);
+    }
+    if (this.pageSizingRow) showInSlot(this.pageSizingRow, html);
     const paged = this.paged();
     this.pageHeading?.setDesc(paged ? PAGE_HINT : NO_PAGE_HINT).settingEl.toggleClass(UNAVAILABLE_CLASS, !paged);
     for (const row of this.pageRows) row.setDisabled(!paged).settingEl.toggleClass(UNAVAILABLE_CLASS, !paged);
@@ -440,7 +460,8 @@ export class ExportModal extends Modal {
     const missing = Object.values(this.fonts)
       .map((font) => font.trim())
       .filter((font) => font && !installed.has(font.toLowerCase()));
-    this.fontWarningEl.setText(
+    setWarning(
+      this.fontWarningEl,
       missing.length > 0
         ? `Not installed on this computer: ${missing.join(", ")}. Word and browsers substitute fonts a reader doesn't have.`
         : "",
@@ -453,7 +474,7 @@ export class ExportModal extends Modal {
 
   private async refreshWarning(): Promise<void> {
     const exists = await destinationExists(this.app, this.destination());
-    this.warningEl.setText(exists ? "A file with this name already exists and will be replaced." : "");
+    setWarning(this.warningEl, exists ? "A file with this name already exists and will be replaced." : "");
   }
 
   private submit(): void {
@@ -475,4 +496,17 @@ export class ExportModal extends Modal {
       destination: this.destination(),
     });
   }
+}
+
+/** Shows a row in the spot it shares with another, or hides it there while keeping its room. */
+function showInSlot(row: HTMLElement, shown: boolean): void {
+  row.toggleClass(SLOT_HIDDEN_CLASS, !shown);
+  row.inert = !shown;
+}
+
+/** Writes a warning into its fixed room, with the whole text on hover in case the room cuts it short. */
+function setWarning(el: HTMLElement, text: string): void {
+  el.setText(text);
+  if (text) el.setAttr("title", text);
+  else el.removeAttribute("title");
 }

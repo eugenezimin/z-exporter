@@ -46,10 +46,17 @@
   margin-inline-start: var(--size-4-5, 20px);
 }
 
-/* The hints under the section headings are smaller and fainter than the headings themselves. */
+/*
+ * The hints under the section headings are smaller and fainter than the headings themselves. Each
+ * keeps one line, even while it is empty or its text changes, so the dialog keeps its height.
+ */
 .modal.z-exporter-modal .setting-item-heading .setting-item-description {
   font-size: var(--font-ui-smaller);
   color: var(--text-faint);
+  min-height: 1lh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /*
@@ -194,8 +201,40 @@
   pointer-events: none;
 }
 
-.z-exporter-warning:empty {
-  display: none;
+/*
+ * The PDF engine and HTML page sizing rows share one spot, laid over each other, with only the
+ * format's own row visible. The spot is as tall as the taller row whichever is visible, and both
+ * rows keep the border and padding of an ordinary row, which Obsidian takes from a first or last one.
+ */
+.modal.z-exporter-modal .z-exporter-format-slot {
+  display: grid;
+}
+
+.modal.z-exporter-modal .z-exporter-format-slot > .setting-item:not(.setting-item-heading) {
+  grid-area: 1 / 1;
+  border-top: var(--border-width, 1px) solid var(--background-modifier-border);
+  padding-block: var(--size-4-2, 8px);
+}
+
+.modal.z-exporter-modal .z-exporter-format-slot > .z-exporter-slot-hidden {
+  visibility: hidden;
+}
+
+/*
+ * Warnings keep their room while they have nothing to say, so the dialog doesn't grow when one
+ * appears. A warning longer than its room ends in an ellipsis and shows its whole text on hover.
+ */
+.modal.z-exporter-modal .z-exporter-warning {
+  --z-exporter-warning-lines: 1;
+  height: calc(var(--z-exporter-warning-lines) * 1lh);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--z-exporter-warning-lines);
+}
+
+.modal.z-exporter-modal .z-exporter-warning.is-two-lines {
+  --z-exporter-warning-lines: 2;
 }
 
 .z-exporter-warning {
