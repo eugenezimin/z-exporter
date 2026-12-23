@@ -56,8 +56,6 @@ const UNAVAILABLE_CLASS = "z-exporter-unavailable";
 /** The spot shared by the PDF engine and HTML page sizing rows, and the row of the two not shown there. */
 const FORMAT_SLOT_CLASS = "z-exporter-format-slot";
 const SLOT_HIDDEN_CLASS = "z-exporter-slot-hidden";
-/** A warning given room for two lines instead of one; see styles.css. */
-const TWO_LINE_WARNING_CLASS = "is-two-lines";
 
 const ENGINE_HINT = "Built-in matches the preview.";
 const NO_ENGINE_HINT = "Only a PDF has a choice of engine.";
@@ -321,7 +319,7 @@ export class ExportModal extends Modal {
         new FontSuggest(this.app, text.inputEl, field.monospace);
       });
     }
-    this.fontWarningEl = contentEl.createDiv({ cls: `mod-warning z-exporter-warning ${TWO_LINE_WARNING_CLASS}` });
+    this.fontWarningEl = contentEl.createDiv({ cls: "mod-warning z-exporter-warning" });
     this.showPresetFonts();
     void this.refreshFontWarning();
 

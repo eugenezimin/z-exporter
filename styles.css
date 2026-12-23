@@ -30,11 +30,11 @@
 
 /* Tighter rows than Obsidian's default keep the dialog short enough to fit without scrolling. */
 .modal.z-exporter-modal .setting-item:not(.setting-item-heading) {
-  padding-block: var(--size-4-2, 8px);
+  padding-block: var(--size-2-3, 6px);
 }
 
 .modal.z-exporter-modal .setting-item-heading {
-  margin-block: var(--size-4-3, 12px) var(--size-4-1, 4px);
+  margin-block: var(--size-4-2, 8px) var(--size-2-1, 2px);
 }
 
 .modal.z-exporter-modal .setting-item:not(.setting-item-heading):first-child {
@@ -213,7 +213,7 @@
 .modal.z-exporter-modal .z-exporter-format-slot > .setting-item:not(.setting-item-heading) {
   grid-area: 1 / 1;
   border-top: var(--border-width, 1px) solid var(--background-modifier-border);
-  padding-block: var(--size-4-2, 8px);
+  padding-block: var(--size-2-3, 6px);
 }
 
 .modal.z-exporter-modal .z-exporter-format-slot > .z-exporter-slot-hidden {
@@ -221,20 +221,15 @@
 }
 
 /*
- * Warnings keep their room while they have nothing to say, so the dialog doesn't grow when one
- * appears. A warning longer than its room ends in an ellipsis and shows its whole text on hover.
+ * Warnings keep one line of room while they have nothing to say, so the dialog doesn't grow when
+ * one appears. A longer warning ends in an ellipsis and shows its whole text on hover.
  */
 .modal.z-exporter-modal .z-exporter-warning {
-  --z-exporter-warning-lines: 1;
-  height: calc(var(--z-exporter-warning-lines) * 1lh);
+  font-size: var(--font-ui-smaller);
+  height: 1lh;
+  white-space: nowrap;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--z-exporter-warning-lines);
-}
-
-.modal.z-exporter-modal .z-exporter-warning.is-two-lines {
-  --z-exporter-warning-lines: 2;
+  text-overflow: ellipsis;
 }
 
 .z-exporter-warning {
