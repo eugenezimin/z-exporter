@@ -24,6 +24,8 @@ export interface HtmlOptions {
    * widths a note sets itself, such as a picture's, stay fixed.
    */
   paged?: boolean;
+  /** Prints the preset's page numbers from CSS (the default); see compileCss. */
+  pageNumbers?: boolean;
 }
 
 /** An empty line still takes its full height in Word, so empty HTML lines get an invisible character. */
@@ -55,6 +57,7 @@ class HtmlWriter {
   private readonly imageSizing: ImageSizing;
   private readonly screen: boolean;
   private readonly paged: boolean;
+  private readonly pageNumbers: boolean;
   private readonly headings: { level: number; title: string; id: string }[] = [];
   private readonly headingIds = new Map<Block, string>();
   private readonly usedHeadingIds = new Set<string>();
@@ -70,6 +73,7 @@ class HtmlWriter {
     this.imageSizing = options.imageSizing ?? "full";
     this.screen = options.screen ?? false;
     this.paged = options.paged ?? true;
+    this.pageNumbers = options.pageNumbers ?? true;
   }
 
   document(model: DocumentModel): string {
@@ -78,7 +82,7 @@ class HtmlWriter {
     this.usedHeadingIds.clear();
     this.collectHeadings(model.blocks);
     const body = model.blocks.map((block) => this.block(block, undefined)).join("\n");
-    const css = compileCss(this.preset, { paged: this.paged });
+    const css = compileCss(this.preset, { paged: this.paged, pageNumbers: this.pageNumbers });
     const sheet = this.screen && this.paged ? `\n\n${compileScreenCss(this.preset)}` : "";
     const generator = this.screen ? `<meta name="generator" content="Z-Exporter">` : "";
     // A paged document keeps the paper's width, so without a viewport tag a phone shows the whole

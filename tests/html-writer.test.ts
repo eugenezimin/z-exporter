@@ -5,6 +5,7 @@ import { writeDocx } from "../src/docx/writer";
 import { escapeHtml, writeHtml } from "../src/html/writer";
 import type { Block, DocumentModel } from "../src/model/types";
 import { PLAIN } from "../src/presets/builtin";
+import type { PageNumberPosition } from "../src/presets/types";
 
 const PNG = Uint8Array.from(
   atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="),
@@ -242,3 +243,39 @@ describe("the .docx and the HTML share their geometry", () => {
 function pts(value: string | null | undefined) {
   return Number(/([\d.]+)pt/.exec(value ?? "")?.[1]);
 }
+
+describe("writeHtml page numbers", () => {
+  const numbered = (position: PageNumberPosition, format: string) => ({ ...PLAIN, pageNumbers: { ...PLAIN.pageNumbers, position, format } });
+  const doc: DocumentModel = { title: "t", blocks: [{ kind: "paragraph", content: [text("x")] }] };
+
+  it("prints no page numbers unless the preset places them", () => {
+    expect(writeHtml(doc, PLAIN)).not.toMatch(/@(top|bottom)-/);
+  });
+
+  it("prints the format in the page margin box with the page and page counters", () => {
+    const html = writeHtml(doc, numbered("bottom-center", "Page {page} of {total}"));
+    const box = /@page \{[^}]*@bottom-center \{([^}]*)\}/.exec(html)?.[1];
+    expect(box).toContain('content: "Page " counter(page) " of " counter(pages);');
+    expect(box).toContain('font-family: "Arial", sans-serif;');
+    expect(box).toContain("font-size: 9pt;");
+    expect(box).toContain("color: #656d76;");
+    expect(box).toContain("text-align: center;");
+  });
+
+  it("pads a number at the left or right edge back in line with the text", () => {
+    expect(writeHtml(doc, numbered("top-left", "{page}"))).toMatch(/@top-left \{[^}]*padding-left: 2pt;/);
+    expect(writeHtml(doc, numbered("top-right", "{page}"))).toMatch(/@top-right \{[^}]*padding-right: 2pt;/);
+  });
+
+  it("escapes the format so it can't end the CSS string or the style element", () => {
+    const html = writeHtml(doc, numbered("bottom-right", 'a "b" \\ </style>'));
+    expect(html).toContain('content: "a \\22 b\\22  \\5C  \\3C /style>";');
+    expect(html.match(/<\/style>/g)).toHaveLength(1);
+  });
+
+  it("leaves page numbers out of a page without pages and out of Chromium's PDF printing", () => {
+    const preset = numbered("bottom-center", "{page}");
+    expect(writeHtml(doc, preset, { paged: false })).not.toContain("@bottom-center");
+    expect(writeHtml(doc, preset, { pageNumbers: false })).not.toContain("@bottom-center");
+  });
+});

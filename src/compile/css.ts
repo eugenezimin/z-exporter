@@ -1,6 +1,7 @@
 // Compiles a preset into CSS that lays a document out the way Word lays out the .docx compiled
 // from the same preset. Every rule here mirrors one in compile/word.ts.
 
+import { pageNumberLineHeight, pageNumberParts, pageNumberPlace } from "../layout/page-numbers";
 import type { SyntaxToken } from "../model/types";
 import { resolveColor } from "../presets/colors";
 import type { FontRole, HeadingStyle, Preset } from "../presets/types";
@@ -18,6 +19,11 @@ export interface CssOptions {
    * margins or page breaks.
    */
   paged?: boolean;
+  /**
+   * Prints the preset's page numbers in the page margins (the default). Chromium's PDF printing
+   * draws them itself, so it turns this off to keep every number from appearing twice.
+   */
+  pageNumbers?: boolean;
 }
 
 /** Room around a document that isn't laid out on a page. */
@@ -106,6 +112,41 @@ export function compileScreenCss(preset: Preset): string {
   return `@media screen {\n${rules.join("\n\n")}\n}`;
 }
 
+/** A CSS string, with the characters that could end it or its style element escaped. */
+function cssString(text: string): string {
+  return `"${text.replace(/[\\"<\n]/g, (char) => `\\${char.charCodeAt(0).toString(16).toUpperCase()} `)}"`;
+}
+
+/**
+ * The page margin box that prints the page numbers, as Chromium-based browsers print it. Its row
+ * of boxes spans the printable area, which reaches a little past the text column on both sides,
+ * so a number at the left or right edge is padded back in line with the text.
+ */
+function pageNumberBox(preset: Preset): string | undefined {
+  const { pageNumbers } = preset;
+  const place = pageNumberPlace(pageNumbers.position);
+  if (!place) return undefined;
+  const content = pageNumberParts(pageNumbers.format)
+    .map((part) => (part.kind === "text" ? cssString(part.text) : part.kind === "page" ? "counter(page)" : "counter(pages)"))
+    .join(" ");
+  const declarations = {
+    content,
+    "font-family": family(preset, "body"),
+    "font-size": pt(pageNumbers.size),
+    "line-height": pt(pageNumberLineHeight(preset)),
+    color: color(preset, pageNumbers.color),
+    "text-align": place.align,
+    "vertical-align": "middle",
+    "padding-left": place.align === "left" ? pt(SIDE_SLACK) : undefined,
+    "padding-right": place.align === "right" ? pt(SIDE_SLACK) : undefined,
+  };
+  const body = Object.entries(declarations)
+    .filter(([, value]) => value !== undefined)
+    .map(([name, value]) => `    ${name}: ${value};`)
+    .join("\n");
+  return `  @${place.edge}-${place.align} {\n${body}\n  }`;
+}
+
 export function compileCss(preset: Preset, options: CssOptions = {}): string {
   const { body, lists, inlineCode, link, codeBlock, table } = preset;
   const paged = options.paged ?? true;
@@ -117,10 +158,11 @@ export function compileCss(preset: Preset, options: CssOptions = {}): string {
   const closeAtBreaks = paged
     ? { "box-decoration-break": "clone", "-webkit-box-decoration-break": "clone" }
     : {};
+  const numbers = paged && (options.pageNumbers ?? true) ? pageNumberBox(preset) : undefined;
 
   return [
     ...(paged
-      ? [`@page {\n  size: ${pt(page.width)} ${pt(page.height)};\n  margin: ${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)};\n}`]
+      ? [`@page {\n  size: ${pt(page.width)} ${pt(page.height)};\n  margin: ${pt(top)} ${pt(right)} ${pt(bottom)} ${pt(left)};${numbers ? `\n${numbers}` : ""}\n}`]
       : []),
     rule("*", { "box-sizing": "border-box" }),
     rule("html, body", { margin: 0, padding: 0, background: "#ffffff" }),
