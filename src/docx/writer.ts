@@ -5,10 +5,13 @@ import {
   Bookmark,
   Document,
   ExternalHyperlink,
+  Footer,
+  Header,
   HeadingLevel as DocxHeadingLevel,
   ImageRun,
   InternalHyperlink,
   Packer,
+  PageNumber,
   Paragraph,
   ShadingType,
   Table,
@@ -26,6 +29,8 @@ import {
   cellMargins,
   compilePage,
   compileStyles,
+  exactLine,
+  halfPoints,
   listLevels,
   ruleParagraph,
   spacerParagraph,
@@ -36,6 +41,7 @@ import {
 } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
 import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
+import { PAGE_NUMBER_LINE_HEIGHT, pageNumberParts, pageNumberPlace } from "../layout/page-numbers";
 import { columnWidths } from "../layout/tables";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import { findHeading, headingText } from "../model/headings";
@@ -131,8 +137,28 @@ class Writer {
       // Without this, Word stretches a justified line that ends in a manual line break across the page.
       compatibility: { doNotExpandShiftReturn: true },
       numbering: { config: this.numbering },
-      sections: [{ properties: compilePage(this.preset), children }],
+      sections: [{ properties: compilePage(this.preset), ...this.pageNumbers(), children }],
     });
+  }
+
+  /** A header or footer with the page number as live Word fields, so it stays right after editing. */
+  private pageNumbers(): { headers?: { default: Header }; footers?: { default: Footer } } {
+    const { pageNumbers, fonts } = this.preset;
+    const place = pageNumberPlace(pageNumbers.position);
+    if (!place) return {};
+    const run = { font: fonts.body, size: halfPoints(pageNumbers.size), color: resolveColor(this.preset, pageNumbers.color) };
+    const paragraph = new Paragraph({
+      alignment: ALIGNMENT[place.align],
+      spacing: { before: 0, after: 0, ...exactLine(pageNumbers.size, PAGE_NUMBER_LINE_HEIGHT) },
+      children: pageNumberParts(pageNumbers.format).map((part) =>
+        part.kind === "text"
+          ? new TextRun({ ...run, text: part.text })
+          : new TextRun({ ...run, children: [part.kind === "page" ? PageNumber.CURRENT : PageNumber.TOTAL_PAGES] }),
+      ),
+    });
+    return place.edge === "top"
+      ? { headers: { default: new Header({ children: [paragraph] }) } }
+      : { footers: { default: new Footer({ children: [paragraph] }) } };
   }
 
   /** Marks every heading with a Word bookmark before links are written, since a link may come first. */

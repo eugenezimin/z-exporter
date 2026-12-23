@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { writeDocx } from "../src/docx/writer";
 import type { DocumentModel } from "../src/model/types";
 import { PLAIN } from "../src/presets/builtin";
+import type { PageNumberPosition } from "../src/presets/types";
 
 const text = (value: string, marks = {}) => ({ kind: "text" as const, text: value, marks });
 
@@ -180,5 +181,47 @@ describe("writeDocx", () => {
     const zip = await JSZip.loadAsync(await writeDocx({ title: "t", blocks: [list] }, PLAIN, { measureText: () => 30 }));
     const numbering = (await zip.file("word/numbering.xml")?.async("string")) ?? "";
     expect(numbering).toMatch(/<w:lvl w:ilvl="0"[^>]*>.*?<w:ind w:left="700" w:hanging="700"\/>/s);
+  });
+
+  describe("page numbers", () => {
+    const numbered = (position: PageNumberPosition, format: string) => ({ ...PLAIN, pageNumbers: { ...PLAIN.pageNumbers, position, format } });
+    const parts = async (preset: typeof PLAIN) => {
+      const zip = await JSZip.loadAsync(await writeDocx(model, preset));
+      const read = async (pattern: RegExp) => {
+        const name = Object.keys(zip.files).find((file) => pattern.test(file));
+        return name ? await zip.file(name)!.async("string") : undefined;
+      };
+      return { document: (await zip.file("word/document.xml")!.async("string"))!, header: await read(/^word\/header\d*\.xml$/), footer: await read(/^word\/footer\d*\.xml$/) };
+    };
+
+    it("adds no header or footer unless the preset places the numbers", async () => {
+      const { header, footer } = await parts(PLAIN);
+      expect(header).toBeUndefined();
+      expect(footer).toBeUndefined();
+    });
+
+    it("writes the format into the footer with live page and page count fields", async () => {
+      const { footer, header, document } = await parts(numbered("bottom-center", "Page {page} of {total}"));
+      expect(header).toBeUndefined();
+      expect(footer).toContain('<w:jc w:val="center"/>');
+      const fields = [...footer!.matchAll(/<w:instrText[^>]*>([^<]*)<\/w:instrText>|<w:t[^>]*>([^<]*)<\/w:t>/g)].map((match) =>
+        (match[1] ?? match[2])!.trim(),
+      );
+      expect(fields).toEqual(["Page", "PAGE", "of", "NUMPAGES"]);
+      expect(footer).toContain('w:ascii="Arial"');
+      expect(footer).toContain('<w:sz w:val="18"/>');
+      expect(footer).toContain('<w:color w:val="656D76"/>');
+      expect(footer).toMatch(/w:line="216" w:lineRule="exact"/);
+      // The 10.8 pt line is centered in the 72 pt margin: (72 - 10.8) / 2 = 30.6 pt from the edge.
+      expect(document).toMatch(/<w:pgMar [^>]*w:footer="612"/);
+    });
+
+    it("puts numbers in the top margin into the header, aligned as chosen", async () => {
+      const { footer, header, document } = await parts(numbered("top-right", "{page}"));
+      expect(footer).toBeUndefined();
+      expect(header).toContain('<w:jc w:val="right"/>');
+      expect(header).toContain("PAGE");
+      expect(document).toMatch(/<w:pgMar [^>]*w:header="612"/);
+    });
   });
 });

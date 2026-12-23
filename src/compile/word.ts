@@ -18,6 +18,7 @@ import {
 import { resolveColor } from "../presets/colors";
 import { PAPER_SIZES, pageTwips } from "../presets/page";
 import type { ListGeometry } from "../layout/lists";
+import { pageNumberDistance, pageNumberPlace } from "../layout/page-numbers";
 import type { SyntaxToken } from "../model/types";
 import type { ColorRef, HeadingStyle, Preset } from "../presets/types";
 
@@ -203,11 +204,14 @@ export function compilePage(preset: Preset): ISectionPropertiesOptions {
   const [top, right, bottom, left] = preset.page.margins;
   const { width, height } = PAPER_SIZES[preset.page.size];
   const landscape = preset.page.orientation === "landscape";
+  // A header or footer holding the page number stands as far from the paper's edge as both PDF engines put it.
+  const place = pageNumberPlace(preset.pageNumbers.position);
+  const numbers = place ? { [place.edge === "top" ? "header" : "footer"]: twips(pageNumberDistance(preset, place.edge)) } : {};
   return {
     page: {
       // Word takes the portrait size and turns it itself when the page is landscape.
       size: { width, height, orientation: landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
-      margin: { top: twips(top), right: twips(right), bottom: twips(bottom), left: twips(left) },
+      margin: { top: twips(top), right: twips(right), bottom: twips(bottom), left: twips(left), ...numbers },
     },
   };
 }
