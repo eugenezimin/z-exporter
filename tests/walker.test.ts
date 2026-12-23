@@ -64,7 +64,7 @@ describe("walkBlocks", () => {
     });
   });
 
-  it("keeps external links of every scheme and leaves Obsidian-only anchors unlinked", () => {
+  it("keeps external links a reader can follow and leaves Obsidian-only anchors unlinked", () => {
     const [paragraph] = walk(`<p>
       <a class="external-link" href="mailto:help@example.com?subject=Help%20me">mail</a><br>
       <a class="external-link" href="tel:+15551234567">call</a><br>
@@ -75,6 +75,7 @@ describe("walkBlocks", () => {
       <a href="https://raw.example.com">raw</a><br>
       <a class="external-link" data-href="zotero://select/library/items/ABC">zotero</a><br>
       <a class="external-link" href="javascript:alert(1)">script</a><br>
+      <a class="external-link" href="OBSIDIAN://open?vault=Notes">Vault</a><br>
       <a class="tag" href="#tag">#tag</a><br>
       <a class="footnote-link" href="#fn-1">[1]</a>
     </p>`);
@@ -83,13 +84,14 @@ describe("walkBlocks", () => {
     expect(links.map((inline) => (inline.kind === "text" ? [inline.text, inline.marks] : []))).toEqual([
       ["mail", { href: "mailto:help@example.com?subject=Help%20me" }],
       ["call", { href: "tel:+15551234567" }],
-      ["vault", { href: "obsidian://open?vault=Notes&file=Help" }],
+      ["vault", {}],
       ["ftp", { href: "ftp://ftp.example.com/pub" }],
       ["file", { href: "file:///Users/me/doc.pdf" }],
       ["web", { href: "https://example.com/a(b)?x=1&y=2#part" }],
       ["raw", { href: "https://raw.example.com" }],
       ["zotero", { href: "zotero://select/library/items/ABC" }],
       ["script", {}],
+      ["Vault", {}],
       ["#tag", {}],
       ["[1]", {}],
     ]);

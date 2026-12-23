@@ -106,7 +106,7 @@ describe("writePdf", () => {
     const hrefs = [
       "mailto:help@example.com?subject=Help%20me",
       "tel:+15551234567",
-      "obsidian://open?vault=Notes&file=Help",
+      "zotero://select/library/items/ABC",
       "ftp://ftp.example.com/pub",
       "file:///Users/me/doc.pdf",
       "https://example.com/a(b)?x=1&y=2#part",
@@ -129,7 +129,7 @@ describe("writePdf", () => {
     const data = Buffer.from(writePdf(external, { title: "External links" })).toString("latin1");
     expect(data).toContain("/URI (mailto:help@example.com?subject=Help%20me)");
     expect(data).toContain("/URI (tel:+15551234567)");
-    expect(data).toContain("/URI (obsidian://open?vault=Notes&file=Help)");
+    expect(data).toContain("/URI (zotero://select/library/items/ABC)");
     expect(data).toContain("/URI (ftp://ftp.example.com/pub)");
     expect(data).toContain("/URI (file:///Users/me/doc.pdf)");
     expect(data).toContain("/URI (https://example.com/a\\(b\\)?x=1&y=2#part)");

@@ -123,7 +123,7 @@ describe("HTML export internal links", () => {
     expect(external.getAttribute("href")).toBe("https://example.com");
   });
 
-  it("preserves external links of every scheme with their text and target", () => {
+  it("preserves external links with their text and target, and turns obsidian: links into plain text", () => {
     const model = modelFromRendered(
       [
         '<div class="el-p"><p>',
@@ -141,10 +141,12 @@ describe("HTML export internal links", () => {
     expect(links).toEqual([
       ["mail", "mailto:help@example.com?subject=Help%20me"],
       ["call", "tel:+15551234567"],
-      ["vault", "obsidian://open?vault=Notes&file=Help"],
       ["ftp", "ftp://ftp.example.com/pub"],
       ["file", "file:///Users/me/doc.pdf"],
       ["web", "https://example.com/a(b)?x=1&y=2#part"],
     ]);
+    expect(doc.body.textContent).toContain("vault");
+    expect(doc.body.innerHTML).not.toContain("obsidian:");
+    expect(doc.querySelector(".wx-internal")).toBeNull();
   });
 });

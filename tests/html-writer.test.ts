@@ -73,7 +73,7 @@ describe("writeHtml", () => {
           content: [
             text("mail", { href: "mailto:help@example.com" }),
             text(" phone", { href: "tel:+15551234567" }),
-            text(" vault", { href: "obsidian://open?vault=Notes&file=Help" }),
+            text(" zotero", { href: "zotero://select/library/items/ABC" }),
             text(" ftp", { href: "ftp://ftp.example.com/pub" }),
             text(" file", { href: "file:///Users/me/doc.pdf" }),
           ],
@@ -84,7 +84,7 @@ describe("writeHtml", () => {
     expect(anchors.map((anchor) => [anchor.textContent, anchor.getAttribute("href")])).toEqual([
       ["mail", "mailto:help@example.com"],
       [" phone", "tel:+15551234567"],
-      [" vault", "obsidian://open?vault=Notes&file=Help"],
+      [" zotero", "zotero://select/library/items/ABC"],
       [" ftp", "ftp://ftp.example.com/pub"],
       [" file", "file:///Users/me/doc.pdf"],
     ]);
