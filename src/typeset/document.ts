@@ -4,6 +4,7 @@
 
 import { pageSizePoints, textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
+import { pageNumberDistance, pageNumberLineHeight, pageNumberPlace, pageNumberText } from "../layout/page-numbers";
 import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
 import { headingText } from "../model/headings";
@@ -74,7 +75,29 @@ class DocumentLayout {
     const pages = paginate(this.blocks, { top, bottom: page.height - bottom }, {
       suppressSpaceBeforeAtTop: this.options.suppressSpaceBeforeAtTop ?? true,
     });
+    this.numberPages(pages, page.height);
     return { width: page.width, height: page.height, pages };
+  }
+
+  /** Writes each page's number in the margin the preset puts it in, once the number of pages is known. */
+  private numberPages(pages: Page[], pageHeight: number): void {
+    const { pageNumbers, fonts } = this.preset;
+    const place = pageNumberPlace(pageNumbers.position);
+    if (!place) return;
+    const base: BaseStyle = { family: fonts.body, bold: false, italic: false, size: pageNumbers.size, color: this.color(pageNumbers.color) };
+    const lineHeight = pageNumberLineHeight(this.preset);
+    const distance = pageNumberDistance(this.preset, place.edge);
+    pages.forEach((page, index) => {
+      const text = pageNumberText(pageNumbers.format, index + 1, pages.length);
+      const lines = this.lines([{ kind: "text", text, marks: {} }], base, this.textWidth, lineHeight, place.align);
+      // A number too long for one line wraps away from the paper's edge, as in Word.
+      const height = lines.reduce((sum, line) => sum + line.height, 0);
+      let y = place.edge === "top" ? distance : pageHeight - distance - height;
+      for (const line of lines) {
+        page.items.push({ kind: "line", x: this.frameLeft, y, line });
+        y += line.height;
+      }
+    });
   }
 
   private color(ref: string): string {

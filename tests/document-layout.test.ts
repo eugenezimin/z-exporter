@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Block, DocumentModel, Inline } from "../src/model/types";
 import { PLAIN } from "../src/presets/builtin";
+import type { PageNumberPosition } from "../src/presets/types";
 import { layoutDocument } from "../src/typeset/document";
 import type { PageItem } from "../src/typeset/paginate";
 import type { FaceChoice, FontSource, TextFragment, TypesetFont } from "../src/typeset/types";
@@ -25,6 +26,11 @@ const layout = (blocks: Block[]) => layoutDocument({ title: "t", blocks } as Doc
 
 const lines = (items: PageItem[]) => items.filter((item): item is Extract<PageItem, { kind: "line" }> => item.kind === "line");
 const firstText = (item: Extract<PageItem, { kind: "line" }>) => (item.line.fragments[0] as TextFragment | undefined)?.text;
+
+const numbered = (position: PageNumberPosition, format: string) => ({
+  ...PLAIN,
+  pageNumbers: { ...PLAIN.pageNumbers, position, format },
+});
 
 describe("layoutDocument", () => {
   it("uses Word's A4 page and the preset's margins", () => {
@@ -131,5 +137,40 @@ describe("layoutDocument", () => {
     const image = placed.line.fragments[0] as { width: number; height: number };
     expect(image.width / image.height).toBeCloseTo(0.1, 2);
     expect(placed.y + placed.line.height).toBeLessThanOrEqual(result.height - 72);
+  });
+
+  describe("page numbers", () => {
+    const blocks = Array.from({ length: 120 }, (_, index) => paragraph(`Paragraph ${index}`));
+    const numberLines = (preset: ReturnType<typeof numbered>) =>
+      layoutDocument({ title: "t", blocks } as DocumentModel, preset, fonts, { imageSizing: "full" }).pages.map(
+        (page) => lines(page.items).at(-1)!,
+      );
+
+    it("leaves pages unnumbered unless the preset places the numbers", () => {
+      const result = layoutDocument({ title: "t", blocks } as DocumentModel, PLAIN, fonts, { imageSizing: "full" });
+      for (const page of result.pages) expect(lines(page.items).every((item) => item.y >= 72 && item.y < 841.9 - 72)).toBe(true);
+    });
+
+    it("writes every page's number with the number of pages, centered in the bottom margin", () => {
+      const numbers = numberLines(numbered("bottom-center", "Page {page} of {total}"));
+      expect(numbers.length).toBeGreaterThan(1);
+      numbers.forEach((item, index) => {
+        const text = `Page ${index + 1} of ${numbers.length}`;
+        expect(firstText(item)).toBe(text);
+        // 4.5 pt a character at 9 pt, centered on the 451.3 pt text column that starts at 72 pt.
+        expect(item.x + item.line.fragments[0]!.x).toBeCloseTo(72 + (451.3 - text.length * 4.5) / 2, 1);
+        // The 10.8 pt line sits halfway down the 72 pt bottom margin.
+        expect(item.y + item.line.height / 2).toBeCloseTo(841.9 - 36, 1);
+      });
+    });
+
+    it("sets the numbers in the preset's size and color at the left or right of the top margin", () => {
+      const [left] = numberLines(numbered("top-left", "{page}"));
+      expect(left!.y + left!.line.height / 2).toBeCloseTo(36, 1);
+      expect(left!.x + left!.line.fragments[0]!.x).toBeCloseTo(72, 1);
+      expect(left!.line.fragments[0]).toMatchObject({ size: 9, color: "656D76" });
+      const [right] = numberLines(numbered("top-right", "{page}"));
+      expect(right!.x + right!.line.fragments[0]!.x + 4.5).toBeCloseTo(72 + 451.3, 1);
+    });
   });
 });
