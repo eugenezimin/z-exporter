@@ -64,6 +64,60 @@ describe("walkBlocks", () => {
     });
   });
 
+  it("keeps external links a reader can follow and leaves Obsidian-only anchors unlinked", () => {
+    const [paragraph] = walk(`<p>
+      <a class="external-link" href="mailto:help@example.com?subject=Help%20me">mail</a><br>
+      <a class="external-link" href="tel:+15551234567">call</a><br>
+      <a class="external-link" href="obsidian://open?vault=Notes&amp;file=Help">vault</a><br>
+      <a class="external-link" href="ftp://ftp.example.com/pub">ftp</a><br>
+      <a class="external-link" href="file:///Users/me/doc.pdf">file</a><br>
+      <a class="external-link" href="https://example.com/a(b)?x=1&amp;y=2#part">web</a><br>
+      <a href="https://raw.example.com">raw</a><br>
+      <a class="external-link" data-href="zotero://select/library/items/ABC">zotero</a><br>
+      <a class="external-link" href="javascript:alert(1)">script</a><br>
+      <a class="external-link" href="OBSIDIAN://open?vault=Notes">Vault</a><br>
+      <a class="tag" href="#tag">#tag</a><br>
+      <a class="footnote-link" href="#fn-1">[1]</a>
+    </p>`);
+    const content = paragraph?.kind === "paragraph" ? paragraph.content : [];
+    const links = content.filter((inline) => inline.kind === "text" && inline.text.trim() !== "");
+    expect(links.map((inline) => (inline.kind === "text" ? [inline.text, inline.marks] : []))).toEqual([
+      ["mail", { href: "mailto:help@example.com?subject=Help%20me" }],
+      ["call", { href: "tel:+15551234567" }],
+      ["vault", {}],
+      ["ftp", { href: "ftp://ftp.example.com/pub" }],
+      ["file", { href: "file:///Users/me/doc.pdf" }],
+      ["web", { href: "https://example.com/a(b)?x=1&y=2#part" }],
+      ["raw", { href: "https://raw.example.com" }],
+      ["zotero", { href: "zotero://select/library/items/ABC" }],
+      ["script", {}],
+      ["Vault", {}],
+      ["#tag", {}],
+      ["[1]", {}],
+    ]);
+  });
+
+  it("keeps the heading target of a link into the same note, with or without a custom text", () => {
+    const [paragraph] = walk(`<p><a class="internal-link" data-href="#Export existing certificates chain and key in p12 format" href="#Export existing certificates chain and key in p12 format">Export existing certificates chain and key in p12 format</a>
+      <a class="internal-link" data-href="#Export existing certificates chain and key in p12 format" href="#Export existing certificates chain and key in p12 format">some text</a></p>`);
+    expect(paragraph).toEqual({
+      kind: "paragraph",
+      content: [
+        {
+          kind: "text",
+          text: "Export existing certificates chain and key in p12 format",
+          marks: { internalLink: true, href: "#Export existing certificates chain and key in p12 format" },
+        },
+        { kind: "text", text: " ", marks: {} },
+        {
+          kind: "text",
+          text: "some text",
+          marks: { internalLink: true, href: "#Export existing certificates chain and key in p12 format" },
+        },
+      ],
+    });
+  });
+
   it("reads nested and ordered lists with their start number", () => {
     const [list] = walk(`
       <ol start="3">

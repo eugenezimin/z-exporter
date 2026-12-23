@@ -2,10 +2,12 @@
 
 import {
   AlignmentType,
+  Bookmark,
   Document,
   ExternalHyperlink,
   HeadingLevel as DocxHeadingLevel,
   ImageRun,
+  InternalHyperlink,
   Packer,
   Paragraph,
   ShadingType,
@@ -36,6 +38,7 @@ import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../
 import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
+import { findHeading, headingText } from "../model/headings";
 import type {
   Block,
   CellAlignment,
@@ -103,6 +106,8 @@ class Writer {
   private readonly cellPictureHeight: number;
   private readonly measureText: MeasureText;
   private readonly imageSizing: ImageSizing;
+  private readonly headings: { level: number; title: string; id: string }[] = [];
+  private readonly headingIds = new Map<Block, string>();
 
   constructor(
     private readonly preset: Preset,
@@ -116,6 +121,9 @@ class Writer {
   }
 
   document(model: DocumentModel): Document {
+    this.headings.length = 0;
+    this.headingIds.clear();
+    this.collectHeadings(model.blocks);
     const children = model.blocks.flatMap((block) => this.block(block, undefined));
     return new Document({
       title: model.title,
@@ -127,10 +135,28 @@ class Writer {
     });
   }
 
+  /** Marks every heading with a Word bookmark before links are written, since a link may come first. */
+  private collectHeadings(blocks: readonly Block[]): void {
+    for (const block of blocks) {
+      if (block.kind === "heading") {
+        // Word bookmark names take letters, digits and underscores, and start with a letter.
+        const id = `heading_${this.headings.length + 1}`;
+        this.headings.push({ level: block.level, title: headingText(block.content), id });
+        this.headingIds.set(block, id);
+      } else if (block.kind === "list") {
+        for (const item of block.items) this.collectHeadings(item.blocks);
+      }
+    }
+  }
+
   private block(block: Block, list: ListContext | undefined): BodyChild[] {
     switch (block.kind) {
-      case "heading":
-        return [new Paragraph({ heading: HEADINGS[block.level], children: this.inlines(block.content, this.bodyBox()) })];
+      case "heading": {
+        const content = this.inlines(block.content, this.bodyBox());
+        const id = this.headingIds.get(block);
+        const children = id ? [new Bookmark({ id, children: content })] : content;
+        return [new Paragraph({ heading: HEADINGS[block.level], children })];
+      }
       case "paragraph":
         return [this.paragraph(block.content, list)];
       case "list":
@@ -298,22 +324,40 @@ class Writer {
     let index = 0;
     while (index < inlines.length) {
       const inline = inlines[index]!;
-      const href = inline.kind === "text" ? inline.marks.href : undefined;
+      if (inline.kind !== "text") {
+        const child = this.run(inline, box, alone);
+        if (child) children.push(child);
+        index += 1;
+        continue;
+      }
+      const marks = inline.marks;
+      const href = marks.href;
       if (href === undefined) {
         const child = this.run(inline, box, alone);
         if (child) children.push(child);
         index += 1;
         continue;
       }
+      const internalLink = Boolean(marks.internalLink);
+      const internal = internalLink || href.startsWith("#");
       // Consecutive runs pointing at the same target share one hyperlink.
       const runs: TextRun[] = [];
       while (index < inlines.length) {
         const next = inlines[index]!;
-        if (next.kind !== "text" || next.marks.href !== href) break;
+        if (next.kind !== "text" || next.marks.href !== href || Boolean(next.marks.internalLink) !== internalLink) break;
         runs.push(new TextRun({ text: next.text, ...this.runFormatting(next) }));
         index += 1;
       }
-      children.push(new ExternalHyperlink({ link: href, children: runs }));
+      if (!internal) {
+        children.push(new ExternalHyperlink({ link: href, children: runs }));
+      } else if (href.startsWith("#")) {
+        const heading = findHeading(this.headings, href.slice(1));
+        if (heading) children.push(new InternalHyperlink({ anchor: heading.id, children: runs }));
+        else children.push(...runs);
+      } else {
+        // Links to other notes can't resolve inside the exported file.
+        children.push(...runs);
+      }
     }
     return children;
   }
@@ -343,10 +387,10 @@ class Writer {
   private runFormatting({ marks }: ModelTextRun) {
     const style = marks.code
       ? STYLE_IDS.inlineCode
-      : marks.href
-        ? "Hyperlink"
-        : marks.internalLink
-          ? STYLE_IDS.internalLink
+      : marks.internalLink || marks.href?.startsWith("#")
+        ? STYLE_IDS.internalLink
+        : marks.href
+          ? "Hyperlink"
           : undefined;
     return {
       style,

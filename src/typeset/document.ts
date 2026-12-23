@@ -6,6 +6,7 @@ import { pageSizePoints, textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
 import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
+import { headingText } from "../model/headings";
 import type { Block, CodeBlock, DocumentModel, HeadingLevel, Inline, List, Table, TableCell } from "../model/types";
 import { resolveColor } from "../presets/colors";
 import type { Preset } from "../presets/types";
@@ -134,7 +135,7 @@ class DocumentLayout {
       color: this.color(style.color ?? "text"),
     };
     const lines = this.lines(content, base, this.textWidth, style.size * (style.lineHeight ?? this.preset.body.lineHeight), "left");
-    const title = content.map((inline) => (inline.kind === "text" ? inline.text : "")).join("").trim();
+    const title = headingText(content);
     this.blocks.push({
       rows: lineRows(lines, undefined, title ? { level, title } : undefined),
       x: this.frameLeft,

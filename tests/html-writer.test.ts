@@ -61,6 +61,61 @@ describe("writeHtml", () => {
     expect(p.querySelector("code.wx-code")?.textContent).toBe("x  y");
     expect(p.querySelector("br")).not.toBeNull();
     expect(p.querySelector("a.wx-link")?.getAttribute("href")).toBe("https://e.com/?a=1&b=2");
+    expect(writeHtml(model, PLAIN)).toContain('href="https://e.com/?a=1&amp;b=2"');
+  });
+
+  it("keeps external links of every scheme", () => {
+    const links: DocumentModel = {
+      title: "t",
+      blocks: [
+        {
+          kind: "paragraph",
+          content: [
+            text("mail", { href: "mailto:help@example.com" }),
+            text(" phone", { href: "tel:+15551234567" }),
+            text(" zotero", { href: "zotero://select/library/items/ABC" }),
+            text(" ftp", { href: "ftp://ftp.example.com/pub" }),
+            text(" file", { href: "file:///Users/me/doc.pdf" }),
+          ],
+        },
+      ],
+    };
+    const anchors = [...parse(writeHtml(links, PLAIN)).querySelectorAll("a.wx-link")];
+    expect(anchors.map((anchor) => [anchor.textContent, anchor.getAttribute("href")])).toEqual([
+      ["mail", "mailto:help@example.com"],
+      [" phone", "tel:+15551234567"],
+      [" zotero", "zotero://select/library/items/ABC"],
+      [" ftp", "ftp://ftp.example.com/pub"],
+      [" file", "file:///Users/me/doc.pdf"],
+    ]);
+  });
+
+  it("gives headings ids and links same-note heading links to them", () => {
+    const linked: DocumentModel = {
+      title: "t",
+      blocks: [
+        {
+          kind: "paragraph",
+          content: [
+            text("see "),
+            text("some text", { internalLink: true, href: "#Export existing certificates chain and key in p12 format" }),
+            text(" and "),
+            text("missing", { internalLink: true, href: "#Missing" }),
+            text(" and "),
+            text("Other note", { internalLink: true }),
+          ],
+        },
+        { kind: "heading", level: 2, content: [text("Export existing certificates chain and key in p12 format")] },
+      ],
+    };
+    const html = parse(writeHtml(linked, PLAIN));
+    const heading = html.querySelector("h2")!;
+    expect(heading.id).toBe("export-existing-certificates-chain-and-key-in-p12-format");
+    const link = html.querySelector("a.wx-link")!;
+    expect(link.getAttribute("href")).toBe(`#${heading.id}`);
+    expect(link.textContent).toBe("some text");
+    expect(link.querySelector(".wx-internal")).toBeNull();
+    expect([...html.querySelectorAll("span.wx-internal")].map((span) => span.textContent)).toEqual(["missing", "Other note"]);
   });
 
   it("numbers list items and places markers in the shared geometry", () => {

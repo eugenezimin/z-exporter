@@ -26,6 +26,11 @@ describe("runStyle", () => {
     expect(style.href).toBeUndefined();
   });
 
+  it("styles a link to a heading in the note with its target", () => {
+    const style = runStyle({ internalLink: true, href: "#Heading" }, base, PLAIN);
+    expect(style).toMatchObject({ color: "2563C9", underline: true, href: "#Heading" });
+  });
+
   it("lets a highlight cover an inline code background", () => {
     expect(runStyle({ code: true, highlight: true }, base, PLAIN).background).toBe("FFF3A3");
   });

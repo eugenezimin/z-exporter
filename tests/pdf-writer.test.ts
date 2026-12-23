@@ -102,6 +102,85 @@ describe("writePdf", () => {
     expect(file).toContain("/Subtype /Link /Rect [72 721.9 84.2 741.9] /Border [0 0 0] /A << /S /URI /URI (https://example.com) >>");
   });
 
+  it("writes link annotations for every external scheme and escapes the URI string", () => {
+    const hrefs = [
+      "mailto:help@example.com?subject=Help%20me",
+      "tel:+15551234567",
+      "zotero://select/library/items/ABC",
+      "ftp://ftp.example.com/pub",
+      "file:///Users/me/doc.pdf",
+      "https://example.com/a(b)?x=1&y=2#part",
+      "https://example.com/café/路径",
+    ];
+    const external: LaidOutDocument = {
+      width: 595.3,
+      height: 841.9,
+      pages: [
+        {
+          items: hrefs.map((href, index) => ({
+            kind: "line" as const,
+            x: 72,
+            y: 100 + index * 30,
+            line: { ...line, decorations: [{ kind: "link" as const, x: 0, width: 12.2, href }] },
+          })),
+        },
+      ],
+    };
+    const data = Buffer.from(writePdf(external, { title: "External links" })).toString("latin1");
+    expect(data).toContain("/URI (mailto:help@example.com?subject=Help%20me)");
+    expect(data).toContain("/URI (tel:+15551234567)");
+    expect(data).toContain("/URI (zotero://select/library/items/ABC)");
+    expect(data).toContain("/URI (ftp://ftp.example.com/pub)");
+    expect(data).toContain("/URI (file:///Users/me/doc.pdf)");
+    expect(data).toContain("/URI (https://example.com/a\\(b\\)?x=1&y=2#part)");
+    expect(data).toContain("/URI (https://example.com/caf%C3%A9/%E8%B7%AF%E5%BE%84)");
+  });
+
+  it("turns links to a heading into GoTo annotations at that heading's destination", () => {
+    const internal: LaidOutDocument = {
+      width: 595.3,
+      height: 841.9,
+      pages: [
+        {
+          items: [
+            {
+              kind: "line",
+              x: 72,
+              y: 100,
+              line: { ...line, decorations: [{ kind: "link", x: 0, width: 12.2, href: "#Next" }] },
+            },
+          ],
+        },
+        { items: [{ kind: "bookmark", level: 1, title: "Next", x: 72, y: 72 }] },
+      ],
+    };
+    const data = Buffer.from(writePdf(internal, { title: "Internal links" })).toString("latin1");
+    expect(data).toMatch(
+      /\/Subtype \/Link \/Rect \[72 721\.9 84\.2 741\.9\] \/Border \[0 0 0\] \/A << \/S \/GoTo \/D \[\d+ 0 R \/XYZ 72 769\.9 null\] >>/,
+    );
+  });
+
+  it("leaves a link to a missing heading without an annotation", () => {
+    const internal: LaidOutDocument = {
+      width: 595.3,
+      height: 841.9,
+      pages: [
+        {
+          items: [
+            {
+              kind: "line",
+              x: 72,
+              y: 100,
+              line: { ...line, decorations: [{ kind: "link", x: 0, width: 12.2, href: "#Missing" }] },
+            },
+          ],
+        },
+      ],
+    };
+    const data = Buffer.from(writePdf(internal, { title: "Internal links" })).toString("latin1");
+    expect(data).not.toContain("/Subtype /Link");
+  });
+
   it("builds nested bookmarks from the headings", () => {
     expect(file).toMatch(/\/Type \/Outlines \/First \d+ 0 R \/Last \d+ 0 R \/Count 3/);
     expect(file).toMatch(/\/Title \(Intro\) [^>]*\/First \d+ 0 R/);

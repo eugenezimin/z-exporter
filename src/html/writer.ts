@@ -9,6 +9,7 @@ import { textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
 import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing, type PictureBox } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
+import { findHeading, headingSlug, headingText } from "../model/headings";
 import type { Block, CodeBlock, CodeSpan, DocumentModel, Image, Inline, List, Marks, Table, TableCell } from "../model/types";
 import type { Preset } from "../presets/types";
 
@@ -54,6 +55,9 @@ class HtmlWriter {
   private readonly imageSizing: ImageSizing;
   private readonly screen: boolean;
   private readonly paged: boolean;
+  private readonly headings: { level: number; title: string; id: string }[] = [];
+  private readonly headingIds = new Map<Block, string>();
+  private readonly usedHeadingIds = new Set<string>();
 
   constructor(
     private readonly preset: Preset,
@@ -69,6 +73,10 @@ class HtmlWriter {
   }
 
   document(model: DocumentModel): string {
+    this.headings.length = 0;
+    this.headingIds.clear();
+    this.usedHeadingIds.clear();
+    this.collectHeadings(model.blocks);
     const body = model.blocks.map((block) => this.block(block, undefined)).join("\n");
     const css = compileCss(this.preset, { paged: this.paged });
     const sheet = this.screen && this.paged ? `\n\n${compileScreenCss(this.preset)}` : "";
@@ -84,10 +92,31 @@ class HtmlWriter {
     ].join("\n");
   }
 
+  /** Gives every heading an id before inlines are written, since a link may precede its heading. */
+  private collectHeadings(blocks: readonly Block[]): void {
+    for (const block of blocks) {
+      if (block.kind === "heading") {
+        const title = headingText(block.content);
+        const base = headingSlug(title);
+        let id = base;
+        let suffix = 1;
+        while (this.usedHeadingIds.has(id)) id = `${base}-${suffix++}`;
+        this.usedHeadingIds.add(id);
+        this.headingIds.set(block, id);
+        this.headings.push({ level: block.level, title, id });
+      } else if (block.kind === "list") {
+        for (const item of block.items) this.collectHeadings(item.blocks);
+      }
+    }
+  }
+
   private block(block: Block, list: ListGeometry | undefined): string {
     switch (block.kind) {
-      case "heading":
-        return `<h${block.level}>${this.inlines(block.content, this.bodyBox()) || ZERO_WIDTH_SPACE}</h${block.level}>`;
+      case "heading": {
+        const id = this.headingIds.get(block);
+        const anchor = id ? ` id="${escapeHtml(id)}"` : "";
+        return `<h${block.level}${anchor}>${this.inlines(block.content, this.bodyBox()) || ZERO_WIDTH_SPACE}</h${block.level}>`;
+      }
       case "paragraph":
         return this.paragraph(block.content, list);
       case "list":
@@ -211,22 +240,34 @@ class HtmlWriter {
     while (index < inlines.length) {
       const inline = inlines[index]!;
       const href = inline.kind === "text" ? inline.marks.href : undefined;
-      if (href === undefined) {
+      if (inline.kind !== "text" || href === undefined) {
         html += this.inline(inline, box, alone);
         index += 1;
         continue;
       }
+      const internalLink = Boolean(inline.marks.internalLink);
+      const internal = internalLink || href.startsWith("#");
+      const target = internal ? this.anchorTarget(href) : href;
       // Consecutive runs pointing at the same target share one link, as in the .docx.
       let runs = "";
       while (index < inlines.length) {
         const next = inlines[index]!;
-        if (next.kind !== "text" || next.marks.href !== href) break;
-        runs += this.text(next.text, next.marks);
+        if (next.kind !== "text" || next.marks.href !== href || Boolean(next.marks.internalLink) !== internalLink) break;
+        runs += this.text(next.text, internal ? { ...next.marks, internalLink: undefined } : next.marks);
         index += 1;
       }
-      html += `<a class="wx-link" href="${escapeHtml(href)}">${runs}</a>`;
+      if (target !== undefined) html += `<a class="wx-link" href="${escapeHtml(target)}">${runs}</a>`;
+      else if (internal) html += `<span class="wx-internal">${runs}</span>`;
+      else html += runs;
     }
     return html;
+  }
+
+  /** The fragment of a heading link in this page, or undefined when the heading isn't here. */
+  private anchorTarget(href: string): string | undefined {
+    if (!href.startsWith("#")) return undefined;
+    const heading = findHeading(this.headings, href.slice(1));
+    return heading ? `#${heading.id}` : undefined;
   }
 
   private inline(inline: Inline, box: PictureBox, alone: boolean): string {
