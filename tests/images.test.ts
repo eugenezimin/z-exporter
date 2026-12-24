@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bytesFromDataUrl, collectImages, sniffImageType, vaultPathFromResourceUrl } from "../src/images/images";
+import { bytesFromDataUrl, collectImages, rasterPixels, sniffImageType, vaultPathFromResourceUrl } from "../src/images/images";
 import type { Block } from "../src/model/types";
 
 describe("sniffImageType", () => {
@@ -73,5 +73,17 @@ describe("bytesFromDataUrl", () => {
 
   it("ignores other URLs", () => {
     expect(bytesFromDataUrl("https://example.com/a.png")).toBeUndefined();
+  });
+});
+
+describe("rasterPixels", () => {
+  it("draws other formats at twice and SVG at four times their size, at least as wide as the text", () => {
+    expect(rasterPixels(300, 150, 450, false)).toEqual({ width: 1200, height: 600 });
+    expect(rasterPixels(300, 150, 450, true)).toEqual({ width: 2400, height: 1200 });
+    expect(rasterPixels(600, 300, 450, true)).toEqual({ width: 3200, height: 1600 });
+  });
+
+  it("keeps the longest side within what a canvas can hold", () => {
+    expect(rasterPixels(450, 3000, 450, true)).toEqual({ width: 1229, height: 8192 });
   });
 });

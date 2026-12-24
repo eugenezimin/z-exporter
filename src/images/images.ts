@@ -2,6 +2,31 @@
 
 import type { Block, Image, ImageData, Inline } from "../model/types";
 
+const PT_TO_PX = 4 / 3;
+/** Unusual formats are rasterized at twice their size, so they stay sharp in print. */
+const RASTER_SCALE = 2;
+/**
+ * SVG, mostly diagrams with thin lines and small labels, is rasterized at four times its size,
+ * about 384 dpi, which a page can't tell apart from vector drawing.
+ */
+const VECTOR_RASTER_SCALE = 4;
+/** The longest side a rasterized picture may have; Chromium refuses much larger canvases. */
+const MAX_RASTER_SIDE = 8192;
+
+/**
+ * The pixel size a picture of `width` by `height` points is converted to PNG at. It's drawn at
+ * least `minWidth` points wide, so stretching it across the page keeps it sharp.
+ */
+export function rasterPixels(width: number, height: number, minWidth: number, vector: boolean): { width: number; height: number } {
+  const wide = Math.max(width, minWidth);
+  const scale = (vector ? VECTOR_RASTER_SCALE : RASTER_SCALE) * PT_TO_PX;
+  const fit = Math.min(1, MAX_RASTER_SIDE / (Math.max(wide, (wide * height) / width) * scale));
+  return {
+    width: Math.max(1, Math.round(wide * scale * fit)),
+    height: Math.max(1, Math.round(((wide * height) / width) * scale * fit)),
+  };
+}
+
 /** The media type of each picture format the model holds. */
 export const IMAGE_MIME: Record<ImageData["type"], string> = {
   png: "image/png",

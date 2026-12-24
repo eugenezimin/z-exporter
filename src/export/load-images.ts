@@ -2,14 +2,12 @@
 // are read from the vault; formats Word can't embed directly are converted to PNG.
 
 import { FileSystemAdapter, requestUrl, type App } from "obsidian";
-import { bytesDataUrl, bytesFromDataUrl, collectImages, IMAGE_MIME, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
+import { bytesDataUrl, bytesFromDataUrl, collectImages, IMAGE_MIME, rasterPixels, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
 import { drawioWebappPath } from "../images/drawio";
 import { inlineSvgImages, type FetchBytes } from "../images/svg";
 import type { Block, Image, ImageData } from "../model/types";
 
 const PX_TO_PT = 0.75;
-/** Vector and unusual formats are rasterized at twice their rendered size so they stay sharp in print. */
-const RASTER_SCALE = 2;
 
 /**
  * Loads every picture and returns the sources that could not be loaded. Converted pictures are
@@ -105,9 +103,9 @@ async function decodeElement(bytes: Uint8Array, mime: string): Promise<HTMLImage
 async function rasterize(bytes: Uint8Array, mime: string, image: Image, minWidth: number): Promise<Uint8Array<ArrayBuffer>> {
   const source = await decodeElement(bytes, mime);
   const canvas = createEl("canvas");
-  const width = Math.max(image.width, minWidth);
-  canvas.width = Math.max(1, Math.round((width / PX_TO_PT) * RASTER_SCALE));
-  canvas.height = Math.max(1, Math.round(((width * image.height) / image.width / PX_TO_PT) * RASTER_SCALE));
+  const size = rasterPixels(image.width, image.height, minWidth, mime === IMAGE_MIME.svg);
+  canvas.width = size.width;
+  canvas.height = size.height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas 2D context is unavailable");
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
