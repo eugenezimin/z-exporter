@@ -2,7 +2,7 @@
 // are read from the vault; formats Word can't embed directly are converted to PNG.
 
 import { FileSystemAdapter, requestUrl, type App } from "obsidian";
-import { bytesDataUrl, bytesFromDataUrl, collectImages, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
+import { bytesDataUrl, bytesFromDataUrl, collectImages, IMAGE_MIME, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
 import type { Block, Image, ImageData } from "../model/types";
 
 const PX_TO_PT = 0.75;
@@ -37,7 +37,7 @@ export async function loadImages(
 async function loadImage(app: App, image: Image, minWidth: number, keep: ReadonlySet<ImageData["type"]>): Promise<void> {
   const bytes = await readBytes(app, image.src);
   const type = sniffImageType(bytes);
-  const mime = mimeOf(bytes, type);
+  const mime = type ? IMAGE_MIME[type] : "application/octet-stream";
   const bitmap = await createImageBitmap(new Blob([bytes], { type: mime })).catch(() => undefined);
 
   if (image.width <= 0 || image.height <= 0) {
@@ -58,12 +58,6 @@ async function readBytes(app: App, src: string): Promise<Uint8Array<ArrayBuffer>
   const inline = bytesFromDataUrl(src);
   if (inline) return inline;
   throw new Error(`Unsupported picture source ${src.slice(0, 80)}`);
-}
-
-function mimeOf(bytes: Uint8Array, type: string | undefined): string {
-  if (type) return type === "jpg" ? "image/jpeg" : `image/${type}`;
-  const head = new TextDecoder().decode(bytes.subarray(0, 256)).trimStart();
-  return head.startsWith("<") ? "image/svg+xml" : "application/octet-stream";
 }
 
 /**

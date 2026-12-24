@@ -8,15 +8,21 @@ export const IMAGE_MIME: Record<ImageData["type"], string> = {
   jpg: "image/jpeg",
   gif: "image/gif",
   bmp: "image/bmp",
+  svg: "image/svg+xml",
 };
 
-/** Recognizes the formats Word embeds directly from their leading bytes. */
+/** How far into a file the <svg> element may start, after an XML declaration, comments or a doctype. */
+const SVG_SNIFF_BYTES = 4096;
+
+/** Recognizes the formats the model holds from their leading bytes. */
 export function sniffImageType(bytes: Uint8Array): ImageData["type"] | undefined {
   const starts = (...signature: number[]) => signature.every((byte, index) => bytes[index] === byte);
   if (starts(0x89, 0x50, 0x4e, 0x47)) return "png";
   if (starts(0xff, 0xd8, 0xff)) return "jpg";
   if (starts(0x47, 0x49, 0x46, 0x38)) return "gif";
   if (starts(0x42, 0x4d)) return "bmp";
+  const head = new TextDecoder().decode(bytes.subarray(0, SVG_SNIFF_BYTES)).replace(/^\uFEFF/, "").trimStart();
+  if (head.startsWith("<") && /<svg[\s>]/.test(head)) return "svg";
   return undefined;
 }
 

@@ -111,8 +111,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
     console.debug(`Z-Exporter: ${name} (${Math.round(performance.now() - startedAt)} ms)`);
     options.onStage?.(name);
   };
-  // The built-in PDF writer embeds PNG and JPEG; Word and browsers also take GIF and BMP as they are.
-  const keep = new Set<ImageData["type"]>(builtin ? ["png", "jpg"] : ["png", "jpg", "gif", "bmp"]);
+  const keep = keptFormats(format, builtin);
   const { model, missingImages } = await prepareNote(app, file, textWidthPoints(preset), keep, stage);
   const substitutions: string[] = [];
   const writeOptions = { measureText: await markerMeasurer(preset), imageSizing };
@@ -143,6 +142,18 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   await save(app, destination, data);
   stage("done");
   return { path: destination.path, missingImages, substitutions };
+}
+
+/**
+ * The picture formats an export embeds as they are; anything else is converted to PNG. The built-in
+ * PDF writer embeds PNG and JPEG, and Word also takes GIF and BMP. Word could hold SVG too, but it
+ * ignores the HTML inside it, where draw.io keeps every label, so only browsers, which show the
+ * HTML page and print the Chrome PDF, get SVG as it is.
+ */
+function keptFormats(format: ExportFormat, builtin: boolean): Set<ImageData["type"]> {
+  if (builtin) return new Set(["png", "jpg"]);
+  if (format === "docx") return new Set(["png", "jpg", "gif", "bmp"]);
+  return new Set(["png", "jpg", "gif", "bmp", "svg"]);
 }
 
 /** Whether a link path resolves to this file, as Obsidian resolves it from the file itself. */

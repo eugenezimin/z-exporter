@@ -401,7 +401,8 @@ class Writer {
 
   private picture(image: Image, box: InlineBox, alone: boolean): ImageRun | undefined {
     const size = pictureSize(image, { width: box.width, height: box.pictureHeight }, alone, this.imageSizing);
-    if (!size || !image.data) return undefined;
+    // The export converts SVG to PNG for Word (see keptFormats), since Word drops draw.io's labels.
+    if (!size || !image.data || image.data.type === "svg") return undefined;
     return new ImageRun({
       type: image.data.type,
       data: image.data.bytes,

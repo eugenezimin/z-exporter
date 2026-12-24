@@ -19,7 +19,7 @@ import { PREVIEW_WINDOW_WIDTH } from "../preview/web-frame";
 import { addEnlargeButton, WebPageView, WebPageZoomModal } from "./web-page";
 
 /** The browser shows every format the model holds, so nothing needs converting for the preview. */
-const KEEP = new Set<ImageData["type"]>(["png", "jpg", "gif", "bmp"]);
+const KEEP = new Set<ImageData["type"]>(["png", "jpg", "gif", "bmp", "svg"]);
 
 export class ExportPreview {
   private readonly column: PageColumn;

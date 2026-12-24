@@ -38,7 +38,8 @@ export interface Image {
 }
 
 export interface ImageData {
-  type: "png" | "jpg" | "gif" | "bmp";
+  /** SVG stays vector only where a browser shows it; Word and the built-in PDF get it as PNG. */
+  type: "png" | "jpg" | "gif" | "bmp" | "svg";
   bytes: Uint8Array;
 }
 

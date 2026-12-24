@@ -10,8 +10,15 @@ describe("sniffImageType", () => {
     expect(sniffImageType(Uint8Array.of(0x42, 0x4d, 0x00))).toBe("bmp");
   });
 
-  it("leaves other formats such as SVG for conversion", () => {
-    expect(sniffImageType(new TextEncoder().encode("<svg xmlns="))).toBeUndefined();
+  it("recognizes SVG after a byte order mark, an XML declaration, comments or a doctype", () => {
+    const svg = (text: string) => sniffImageType(new TextEncoder().encode(text));
+    expect(svg("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")).toBe("svg");
+    expect(svg("\uFEFF  <?xml version=\"1.0\"?>\n<!-- drawn -->\n<!DOCTYPE svg>\n<svg>")).toBe("svg");
+    expect(svg("<html><body>not a picture</body></html>")).toBeUndefined();
+  });
+
+  it("leaves other formats such as WebP for conversion", () => {
+    expect(sniffImageType(new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 "))).toBeUndefined();
   });
 });
 

@@ -134,6 +134,17 @@ describe("writeHtml", () => {
     expect(pts(img.style.width)).toBeCloseTo(451.5, 1);
   });
 
+  it("embeds an SVG picture as SVG, so it stays sharp at any zoom", () => {
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>');
+    const page = new DOMParser().parseFromString(
+      writeHtml({ title: "S", blocks: [{ kind: "paragraph", content: [{ ...picture, data: { type: "svg", bytes: svg } }] }] }, PLAIN),
+      "text/html",
+    );
+    const src = page.querySelector("img")!.getAttribute("src")!;
+    expect(src).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(atob(src.slice(src.indexOf(",") + 1))).toContain("<svg");
+  });
+
   it("keeps code lines exactly and gives empty lines a height", () => {
     const lines = [...doc.querySelectorAll(".wx-codeline")].map((line) => line.textContent);
     expect(lines).toEqual(["  <tag>", "​"]);
