@@ -2,6 +2,8 @@
 // embeds and other plugins' post-processors produce exactly what reading view shows.
 
 import { Component, loadPrism, MarkdownRenderer, type App } from "obsidian";
+import { diagramsPending } from "../images/drawio";
+import { waitUntil } from "../util/async";
 
 /** Rendering is complete once the DOM has been quiet this long. */
 const QUIET_MS = 250;
@@ -9,6 +11,12 @@ const QUIET_MS = 250;
 const MAX_WAIT_MS = 5000;
 /** Upper bound for pictures to finish loading, after which they're measured as they are. */
 const IMAGE_WAIT_MS = 10000;
+/**
+ * Upper bound for Drawio diagrams to finish drawing. The plugin gives up on a diagram after five
+ * seconds of its own, so this only matters when it never answers; such diagrams export as missing.
+ */
+const DIAGRAM_WAIT_MS = 15000;
+const DIAGRAM_POLL_MS = 100;
 
 /** The part of Prism the export uses to highlight code blocks. */
 interface Prism {
@@ -46,6 +54,7 @@ export async function renderNote(
     const prism = (await loadPrism().catch(() => undefined)) as Prism | undefined;
     await MarkdownRenderer.render(app, markdown, root, sourcePath, component);
     await settle(root);
+    await diagramsDrawn(root);
     if (prism) highlightCode(root, prism);
     await imagesLoaded(root);
     return { root, dispose };
@@ -81,6 +90,18 @@ function settle(root: HTMLElement): Promise<void> {
       resolve();
     }
   });
+}
+
+/**
+ * Waits until the Drawio plugin has drawn every diagram or given up on it. A large diagram can
+ * keep the plugin busy past the quiet period that ends `settle`, and the walk would miss it.
+ */
+async function diagramsDrawn(root: HTMLElement): Promise<void> {
+  await waitUntil(() => Promise.resolve(!diagramsPending(root)), {
+    intervalMs: DIAGRAM_POLL_MS,
+    timeoutMs: DIAGRAM_WAIT_MS,
+    message: "Drawio diagrams did not finish drawing",
+  }).catch((error: unknown) => console.warn("Z-Exporter:", error));
 }
 
 /**
