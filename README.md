@@ -25,6 +25,7 @@ Z-Exporter is an Obsidian plugin that exports notes to Word (.docx), PDF and HTM
 - Markdown tables, which become real tables with their column alignment.
 - Code blocks, shaded and colored by the same highlighter that reading view uses, with keywords, strings, comments and the other tokens in the preset's palette.
 - Pictures, embedded at the text width or at their original size, while a size set in the note, as in `![[diagram.png|300]]`, always wins and a picture too tall for the page shrinks until it fits.
+- Draw.io diagrams, embedded as `![[diagram.drawio]]` or written in a `drawio` code block, exactly as the Drawio community plugin (drawio-editor) draws them in reading view. They stay sharp vector drawings in the HTML page and the Chrome PDF, and become pictures at about 384 dpi in Word and the built-in PDF, because Word can't show the labels draw.io writes. The Drawio plugin has to be installed and turned on, and the export names any diagram it couldn't draw.
 
 ### Look and layout
 
@@ -48,7 +49,7 @@ Z-Exporter is an Obsidian plugin that exports notes to Word (.docx), PDF and HTM
 ### Nothing else to install
 
 - No Microsoft Word, LibreOffice, Pandoc, LaTeX or other converter, and no need for Word on your computer to create Word files.
-- No downloads during an export except pictures that a note embeds from the web.
+- No downloads during an export except pictures that a note embeds from the web, and draw.io library icons that the Drawio plugin's offline copy of draw.io lacks.
 - Obsidian on the desktop, since the plugin doesn't run on phones or tablets.
 
 ## The result
@@ -67,7 +68,7 @@ Before anything is written, the dialog shows the pages your choices make, so pag
 
 ## Network and file access
 
-Z-Exporter works offline and sends nothing anywhere. It makes a network request only when a note embeds a picture by web address, as in `![](https://example.com/chart.png)`, and then it downloads that picture during the export so it can be placed in the exported file.
+Z-Exporter works offline and sends nothing anywhere. It makes a network request only when a note embeds a picture by web address, as in `![](https://example.com/chart.png)`, and then it downloads that picture during the export so it can be placed in the exported file. A draw.io diagram that shows an icon from draw.io's libraries takes the icon from the Drawio plugin's offline copy of draw.io, and downloads it from diagrams.net only when that copy doesn't have it.
 
 Outside your vault, the plugin reads the system font folders, so the font fields can suggest the fonts installed on your computer and the built-in PDF engine can embed them, and it writes an export to a folder outside the vault only when you choose one as the destination.
 
