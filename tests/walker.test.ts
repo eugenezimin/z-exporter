@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import type { Block } from "../src/model/types";
 import { localizeSelfLinks, walkBlocks } from "../src/walk/walker";
 
 function walk(html: string) {
@@ -324,3 +325,79 @@ describe("localizeSelfLinks", () => {
   });
 });
 
+
+describe("Drawio diagrams", () => {
+  /**
+   * Walks a paragraph holding `html`. Obsidian builds embeds with the DOM, so a <div> may sit in a
+   * <p>, which parsing "<p><div>" would split; the paragraph's content is parsed on its own.
+   */
+  function walkParagraph(html: string) {
+    const root = document.createElement("div");
+    const paragraph = root.appendChild(document.createElement("p"));
+    paragraph.innerHTML = html;
+    return walkBlocks(root);
+  }
+
+  // What the Drawio plugin leaves in reading view: draw.io's SVG, with its labels as HTML inside
+  // <foreignObject> and its colors as light-dark() pairs, followed by the plugin's page switcher.
+  // The label's div leaves out the xmlns attribute it has in Obsidian, since jsdom would write it
+  // twice when serializing; Chromium writes it once.
+  const drawn = (attributes: string) => `
+    <span class="internal-embed drawio-embed" ${attributes} tabindex="-1" contenteditable="false">
+      <div class="drawio-preview"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 906 338" width="906" height="338" style="display: block; background-image: none;">
+        <g><rect x="32" y="20" width="910" height="20" fill="none"/><foreignObject width="100%" height="100%"><div style="color: light-dark(#212936, #c4cbd6)">Host &amp; gateway</div></foreignObject></g>
+      </svg></div>
+      <div class="drawio-page-control"><button>‹</button><span>1 / 2</span><button>›</button></div>
+    </span>`;
+
+  /** The source of the first picture in a paragraph. */
+  function imageSrc(block: Block | undefined): string {
+    const image = block?.kind === "paragraph" ? block.content[0] : undefined;
+    return image?.kind === "image" ? image.src : "";
+  }
+
+  function svgOf(src: string): Document {
+    expect(src).toMatch(/^data:image\/svg\+xml;base64,/);
+    const text = new TextDecoder().decode(Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (char) => char.charCodeAt(0)));
+    return new DOMParser().parseFromString(text, "image/svg+xml");
+  }
+
+  it("takes a drawn embed as one picture of its SVG, named after its file", () => {
+    const [block] = walkParagraph(drawn(`src="diagrams/ZV-06 How a host learns.drawio#Page-2"`));
+    expect(block).toMatchObject({
+      kind: "paragraph",
+      content: [{ kind: "image", alt: "ZV-06 How a host learns", width: 679.5, height: 253.5, sized: false }],
+    });
+    const svg = svgOf(imageSrc(block)).documentElement;
+    expect(svg.getAttribute("width")).toBe("906");
+    expect(svg.getAttribute("viewBox")).toBe("-4 -4 906 338");
+    expect(svg.getAttribute("style")).toBe("display: block; background-image: none; color-scheme: light");
+    expect(svg.getElementsByTagName("foreignObject")[0]?.textContent).toBe("Host & gateway");
+  });
+
+  it("uses the embed's alt text and keeps a size set in the note", () => {
+    const [block] = walkParagraph(drawn(`src="flow.drawio" alt="Request flow" width="400"`));
+    expect(block).toMatchObject({ content: [{ kind: "image", alt: "Request flow", sized: true }] });
+  });
+
+  it("takes a drawio code block as a paragraph with its picture", () => {
+    const blocks = walk(`<div class="block-language-drawio"><div class="drawio-codeblock"><div class="drawio-preview">
+      <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="10" height="10"/></svg></div></div></div>`);
+    expect(blocks).toMatchObject([{ kind: "paragraph", content: [{ kind: "image", alt: "Diagram", width: 150, height: 75 }] }]);
+    expect(svgOf(imageSrc(blocks[0])).documentElement.getAttribute("viewBox")).toBe("0 0 200 100");
+  });
+
+  it("leaves a picture without a source where nothing drew the diagram", () => {
+    expect(walkParagraph(`<span class="internal-embed file-embed mod-generic" src="flow.drawio"><div class="file-embed-title">flow.drawio</div></span>`)).toEqual([
+      { kind: "paragraph", content: [{ kind: "image", src: "", alt: "flow", width: 0, height: 0, sized: false }] },
+    ]);
+    expect(walk(`<div class="drawio-codeblock"><div class="drawio-preview"><div class="drawio-error">drawio render timed out</div></div></div>`)).toEqual([
+      { kind: "paragraph", content: [{ kind: "image", src: "", alt: "Diagram", width: 0, height: 0, sized: false }] },
+    ]);
+  });
+
+  it("leaves pictures drawn by draw.io as SVG or PNG files to the picture path", () => {
+    const blocks = walk(`<p><span class="internal-embed image-embed drawio-dualformat-embed" src="flow.drawio.svg"><img src="app://x/vault/flow.drawio.svg" width="300"></span></p>`);
+    expect(blocks).toMatchObject([{ kind: "paragraph", content: [{ kind: "image", src: "app://x/vault/flow.drawio.svg" }] }]);
+  });
+});

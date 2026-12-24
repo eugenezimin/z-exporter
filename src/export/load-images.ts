@@ -23,14 +23,17 @@ export async function loadImages(
   const failed: string[] = [];
   const fetchLinked = linkedPictureFetcher(app);
   await Promise.all(
-    collectImages(blocks).map(async (image) => {
-      try {
-        await loadImage(app, image, minWidth, keep, fetchLinked);
-      } catch (error) {
-        console.warn("Z-Exporter could not load a picture", image.src, error);
-        failed.push(image.src);
-      }
-    }),
+    // A picture without a source is a diagram nothing drew; there's nothing to load.
+    collectImages(blocks)
+      .filter((image) => image.src !== "")
+      .map(async (image) => {
+        try {
+          await loadImage(app, image, minWidth, keep, fetchLinked);
+        } catch (error) {
+          console.warn("Z-Exporter could not load a picture", image.src, error);
+          failed.push(image.src);
+        }
+      }),
   );
   return failed;
 }

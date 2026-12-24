@@ -1,6 +1,7 @@
 // Walks the HTML that Obsidian's MarkdownRenderer produced and builds the intermediate model.
 // It decides what each element is from tags and classes; the preset later decides how it looks.
 
+import { diagramImage, isDiagram } from "../images/drawio";
 import { isBlockReference } from "../model/headings";
 import type {
   Block,
@@ -155,6 +156,8 @@ export function walkBlocks(root: Element): Block[] {
 }
 
 function walkBlock(el: Element): Block[] {
+  // A ```drawio code block arrives as a block; the diagram is a paragraph holding its picture.
+  if (isDiagram(el)) return [{ kind: "paragraph", content: [diagramImage(el)] }];
   const level = HEADING_TAGS[el.tagName];
   if (level !== undefined) {
     return [{ kind: "heading", level, content: trimInlines(walkInlineChildren(el, {})) }];
@@ -283,6 +286,8 @@ function walkInline(node: Node, marks: Marks): Inline[] {
     return text === "" ? [] : [{ kind: "text", text, marks }];
   }
   if (!isElement(node) || isIgnored(node)) return [];
+  // The diagram's SVG is the picture; the plugin's page switcher and other controls aren't content.
+  if (isDiagram(node)) return [diagramImage(node)];
 
   switch (node.tagName) {
     case "BR":
