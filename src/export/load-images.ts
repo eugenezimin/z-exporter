@@ -3,6 +3,8 @@
 
 import { FileSystemAdapter, requestUrl, type App } from "obsidian";
 import { bytesDataUrl, bytesFromDataUrl, collectImages, IMAGE_MIME, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
+import { drawioWebappPath } from "../images/drawio";
+import { inlineSvgImages, type FetchBytes } from "../images/svg";
 import type { Block, Image, ImageData } from "../model/types";
 
 const PX_TO_PT = 0.75;
@@ -21,10 +23,11 @@ export async function loadImages(
   keep: ReadonlySet<ImageData["type"]> = new Set(["png", "jpg", "gif", "bmp"]),
 ): Promise<string[]> {
   const failed: string[] = [];
+  const fetchLinked = linkedPictureFetcher(app);
   await Promise.all(
     collectImages(blocks).map(async (image) => {
       try {
-        await loadImage(app, image, minWidth, keep);
+        await loadImage(app, image, minWidth, keep, fetchLinked);
       } catch (error) {
         console.warn("Z-Exporter could not load a picture", image.src, error);
         failed.push(image.src);
@@ -34,9 +37,16 @@ export async function loadImages(
   return failed;
 }
 
-async function loadImage(app: App, image: Image, minWidth: number, keep: ReadonlySet<ImageData["type"]>): Promise<void> {
-  const bytes = await readBytes(app, image.src);
+async function loadImage(
+  app: App,
+  image: Image,
+  minWidth: number,
+  keep: ReadonlySet<ImageData["type"]>,
+  fetchLinked: FetchBytes,
+): Promise<void> {
+  let bytes = await readBytes(app, image.src);
   const type = sniffImageType(bytes);
+  if (type === "svg") bytes = new TextEncoder().encode(await inlineSvgImages(new TextDecoder().decode(bytes), fetchLinked));
   const mime = type ? IMAGE_MIME[type] : "application/octet-stream";
   const bitmap = await createImageBitmap(new Blob([bytes], { type: mime })).catch(() => undefined);
 
@@ -48,6 +58,27 @@ async function loadImage(app: App, image: Image, minWidth: number, keep: Readonl
   bitmap?.close();
 
   image.data = type && keep.has(type) ? { type, bytes } : { type: "png", bytes: await rasterize(bytes, mime, image, minWidth) };
+}
+
+/**
+ * Fetches the pictures SVGs link to, each once per export. A draw.io library icon comes from the
+ * Drawio plugin's offline copy of draw.io when the vault has one, and from the web otherwise.
+ */
+function linkedPictureFetcher(app: App): FetchBytes {
+  const fetched = new Map<string, Promise<Uint8Array>>();
+  const fetchOne = async (url: string): Promise<Uint8Array> => {
+    const local = drawioWebappPath(url, app.vault.configDir);
+    if (local !== undefined && (await app.vault.adapter.exists(local))) return new Uint8Array(await app.vault.adapter.readBinary(local));
+    return new Uint8Array((await requestUrl({ url })).arrayBuffer);
+  };
+  return (url) => {
+    let bytes = fetched.get(url);
+    if (!bytes) {
+      bytes = fetchOne(url);
+      fetched.set(url, bytes);
+    }
+    return bytes;
+  };
 }
 
 async function readBytes(app: App, src: string): Promise<Uint8Array<ArrayBuffer>> {
