@@ -95,7 +95,7 @@ export default class ZExporterPlugin extends Plugin {
     const title = `Exporting ${file.basename} to ${FORMAT_LABELS[choice.format]} with ${preset.name}`;
     const notice = new Notice(`${title}…`, 0);
     try {
-      const { path, missingImages, substitutions } = await exportNote(this.app, file, {
+      const { path, missingImages, missingDiagrams, substitutions } = await exportNote(this.app, file, {
         format: choice.format,
         pdfEngine: choice.pdfEngine,
         onStage: (stage) => notice.setMessage(`${title}: ${stage}…`),
@@ -104,7 +104,13 @@ export default class ZExporterPlugin extends Plugin {
         htmlPageSizing: choice.htmlPageSizing,
         destination,
       });
-      const skipped = missingImages.length > 0 ? ` (${missingImages.length} picture(s) could not be loaded)` : "";
+      const left = [
+        ...(missingImages.length > 0 ? [`${missingImages.length} picture(s) could not be loaded`] : []),
+        ...(missingDiagrams.length > 0
+          ? [`${missingDiagrams.map((name) => `“${name}”`).join(", ")} could not be drawn, so check that the Drawio plugin is on`]
+          : []),
+      ];
+      const skipped = left.length > 0 ? ` (${left.join("; ")})` : "";
       const replaced = substitutions.length > 0 ? `. ${substitutions.join("; ")}.` : "";
       notice.setMessage(`Saved ${path}${skipped}${replaced}`);
       await this.updateDestinations((memory) =>

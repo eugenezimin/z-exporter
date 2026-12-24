@@ -23,6 +23,7 @@ import { renderNote } from "../render/render";
 import { localizeSelfLinks, walkBlocks } from "../walk/walker";
 import type { PdfEngine } from "../settings";
 import type { Destination, ExportFormat } from "./destination";
+import { collectImages } from "../images/images";
 import { loadImages } from "./load-images";
 
 export interface ExportOptions {
@@ -42,6 +43,8 @@ export interface ExportResult {
   path: string;
   /** Sources of pictures that could not be loaded and were left out. */
   missingImages: string[];
+  /** Names of draw.io diagrams that nothing drew, which were left out. */
+  missingDiagrams: string[];
   /** Fonts that had to be replaced, described for the user. */
   substitutions: string[];
 }
@@ -50,6 +53,8 @@ export interface PreparedNote {
   model: DocumentModel;
   /** Sources of pictures that could not be loaded and were left out. */
   missingImages: string[];
+  /** Names of draw.io diagrams that nothing drew, which were left out. */
+  missingDiagrams: string[];
 }
 
 /**
@@ -78,7 +83,11 @@ export async function prepareNote(
 
   stage("loading pictures");
   const missingImages = await loadImages(app, blocks, textWidth, keep);
-  return { model: { title: file.basename, blocks }, missingImages };
+  // The walker leaves a diagram that wasn't drawn as a picture without a source, named by its alt text.
+  const missingDiagrams = collectImages(blocks)
+    .filter((image) => image.src === "")
+    .map((image) => image.alt);
+  return { model: { title: file.basename, blocks }, missingImages, missingDiagrams };
 }
 
 /**
@@ -112,7 +121,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
     options.onStage?.(name);
   };
   const keep = keptFormats(format, builtin);
-  const { model, missingImages } = await prepareNote(app, file, textWidthPoints(preset), keep, stage);
+  const { model, missingImages, missingDiagrams } = await prepareNote(app, file, textWidthPoints(preset), keep, stage);
   const substitutions: string[] = [];
   const writeOptions = { measureText: await markerMeasurer(preset), imageSizing };
   let data: Uint8Array;
@@ -141,7 +150,7 @@ export async function exportNote(app: App, file: TFile, options: ExportOptions):
   stage("saving");
   await save(app, destination, data);
   stage("done");
-  return { path: destination.path, missingImages, substitutions };
+  return { path: destination.path, missingImages, missingDiagrams, substitutions };
 }
 
 /**
