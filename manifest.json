@@ -1,7 +1,7 @@
 {
   "id": "z-exporter",
   "name": "Z-Exporter",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "minAppVersion": "1.5.7",
   "description": "Export notes to Word (.docx), PDF and HTML with the same look. Pick a preset, fonts and alignment, and every format is laid out from one shared model, so the Word file stays fully editable while the PDF and the web page match it.",
   "author": "Eugene Zimin",
