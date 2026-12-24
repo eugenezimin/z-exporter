@@ -2,7 +2,7 @@
 // are read from the vault; formats Word can't embed directly are converted to PNG.
 
 import { FileSystemAdapter, requestUrl, type App } from "obsidian";
-import { bytesFromDataUrl, collectImages, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
+import { bytesDataUrl, bytesFromDataUrl, collectImages, sniffImageType, vaultPathFromResourceUrl } from "../images/images";
 import type { Block, Image, ImageData } from "../model/types";
 
 const PX_TO_PT = 0.75;
@@ -37,17 +37,17 @@ export async function loadImages(
 async function loadImage(app: App, image: Image, minWidth: number, keep: ReadonlySet<ImageData["type"]>): Promise<void> {
   const bytes = await readBytes(app, image.src);
   const type = sniffImageType(bytes);
-  const blob = new Blob([bytes], { type: mimeOf(bytes, type) });
-  const bitmap = await createImageBitmap(blob).catch(() => undefined);
+  const mime = mimeOf(bytes, type);
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: mime })).catch(() => undefined);
 
   if (image.width <= 0 || image.height <= 0) {
-    const size = bitmap ?? (await decodeElement(blob));
+    const size = bitmap ?? (await decodeElement(bytes, mime));
     image.width = size.width * PX_TO_PT;
     image.height = size.height * PX_TO_PT;
   }
   bitmap?.close();
 
-  image.data = type && keep.has(type) ? { type, bytes } : { type: "png", bytes: await rasterize(blob, image, minWidth) };
+  image.data = type && keep.has(type) ? { type, bytes } : { type: "png", bytes: await rasterize(bytes, mime, image, minWidth) };
 }
 
 async function readBytes(app: App, src: string): Promise<Uint8Array<ArrayBuffer>> {
@@ -66,20 +66,19 @@ function mimeOf(bytes: Uint8Array, type: string | undefined): string {
   return head.startsWith("<") ? "image/svg+xml" : "application/octet-stream";
 }
 
-/** SVG often can't become an ImageBitmap directly, but an <img> element decodes it. */
-async function decodeElement(blob: Blob): Promise<HTMLImageElement> {
-  const url = URL.createObjectURL(blob);
-  try {
-    const img = createEl("img", { attr: { src: url } });
-    await img.decode();
-    return img;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+/**
+ * SVG often can't become an ImageBitmap directly, but an <img> element decodes it. The element
+ * loads a data URL, not a blob URL: Chromium marks a canvas unreadable once it draws an SVG with
+ * HTML inside it (a <foreignObject>, as draw.io writes its labels) that came from a blob URL.
+ */
+async function decodeElement(bytes: Uint8Array, mime: string): Promise<HTMLImageElement> {
+  const img = createEl("img", { attr: { src: bytesDataUrl(bytes, mime) } });
+  await img.decode();
+  return img;
 }
 
-async function rasterize(blob: Blob, image: Image, minWidth: number): Promise<Uint8Array<ArrayBuffer>> {
-  const source = await decodeElement(blob);
+async function rasterize(bytes: Uint8Array, mime: string, image: Image, minWidth: number): Promise<Uint8Array<ArrayBuffer>> {
+  const source = await decodeElement(bytes, mime);
   const canvas = createEl("canvas");
   const width = Math.max(image.width, minWidth);
   canvas.width = Math.max(1, Math.round((width / PX_TO_PT) * RASTER_SCALE));

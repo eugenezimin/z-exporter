@@ -70,7 +70,12 @@ export function bytesFromDataUrl(src: string): Uint8Array<ArrayBuffer> | undefin
 
 /** A picture as a base64 `data:` URL, as an HTML page embeds it or an <img> decodes it. */
 export function dataUrl(data: ImageData): string {
-  return `data:${IMAGE_MIME[data.type]};base64,${base64(data.bytes)}`;
+  return bytesDataUrl(data.bytes, IMAGE_MIME[data.type]);
+}
+
+/** Any bytes as a base64 `data:` URL of the given media type. */
+export function bytesDataUrl(bytes: Uint8Array, mime: string): string {
+  return `data:${mime};base64,${base64(bytes)}`;
 }
 
 function base64(bytes: Uint8Array): string {
