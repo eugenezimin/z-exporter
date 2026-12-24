@@ -7,6 +7,7 @@
 import type { App, TFile } from "obsidian";
 import { textWidthPoints } from "../compile/word";
 import { prepareNote, writeHtmlPage, type PreparedNote } from "../export/export-note";
+import { IMAGE_MIME } from "../images/images";
 import type { ImageSizing } from "../layout/pictures";
 import type { Image, ImageData } from "../model/types";
 import { systemFontSource } from "../pdf/system-font-source";
@@ -17,7 +18,6 @@ import { PageZoomModal } from "./page-zoom";
 import { PREVIEW_WINDOW_WIDTH } from "../preview/web-frame";
 import { addEnlargeButton, WebPageView, WebPageZoomModal } from "./web-page";
 
-const MIME: Record<ImageData["type"], string> = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", bmp: "image/bmp" };
 /** The browser shows every format the model holds, so nothing needs converting for the preview. */
 const KEEP = new Set<ImageData["type"]>(["png", "jpg", "gif", "bmp"]);
 
@@ -120,7 +120,7 @@ export class ExportPreview {
     if (!data) return undefined;
     let url = this.urls.get(data.bytes);
     if (!url) {
-      url = URL.createObjectURL(new Blob([data.bytes as Uint8Array<ArrayBuffer>], { type: MIME[data.type] }));
+      url = URL.createObjectURL(new Blob([data.bytes as Uint8Array<ArrayBuffer>], { type: IMAGE_MIME[data.type] }));
       this.urls.set(data.bytes, url);
     }
     return url;

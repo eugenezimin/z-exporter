@@ -7,6 +7,7 @@ import { compileCss, compileScreenCss, pt, syntaxClass } from "../compile/css";
 import { estimateTextWidth, type MeasureText } from "../compile/measure";
 import { textWidthPoints } from "../compile/word";
 import { listGeometry, listMarkers, listTextStart, type ListGeometry } from "../layout/lists";
+import { dataUrl } from "../images/images";
 import { pictureHeightLimit, pictureSize, picturesOnly, type ImageSizing, type PictureBox } from "../layout/pictures";
 import { columnWidths } from "../layout/tables";
 import { findHeading, headingSlug, headingText } from "../model/headings";
@@ -31,22 +32,8 @@ export interface HtmlOptions {
 /** An empty line still takes its full height in Word, so empty HTML lines get an invisible character. */
 const ZERO_WIDTH_SPACE = "​";
 
-const MIME: Record<NonNullable<Image["data"]>["type"], string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  gif: "image/gif",
-  bmp: "image/bmp",
-};
-
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]!);
-}
-
-function base64(bytes: Uint8Array): string {
-  if (typeof Buffer !== "undefined") return Buffer.from(bytes).toString("base64");
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
 }
 
 class HtmlWriter {
@@ -315,7 +302,7 @@ class HtmlWriter {
   }
 
   private source(data: NonNullable<Image["data"]>): string {
-    return `data:${MIME[data.type]};base64,${base64(data.bytes)}`;
+    return dataUrl(data);
   }
 }
 

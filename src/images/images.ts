@@ -2,6 +2,14 @@
 
 import type { Block, Image, ImageData, Inline } from "../model/types";
 
+/** The media type of each picture format the model holds. */
+export const IMAGE_MIME: Record<ImageData["type"], string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  gif: "image/gif",
+  bmp: "image/bmp",
+};
+
 /** Recognizes the formats Word embeds directly from their leading bytes. */
 export function sniffImageType(bytes: Uint8Array): ImageData["type"] | undefined {
   const starts = (...signature: number[]) => signature.every((byte, index) => bytes[index] === byte);
@@ -58,4 +66,16 @@ export function bytesFromDataUrl(src: string): Uint8Array<ArrayBuffer> | undefin
   const payload = match[2] ?? "";
   if (match[1]) return Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
   return new TextEncoder().encode(decodeURIComponent(payload));
+}
+
+/** A picture as a base64 `data:` URL, as an HTML page embeds it or an <img> decodes it. */
+export function dataUrl(data: ImageData): string {
+  return `data:${IMAGE_MIME[data.type]};base64,${base64(data.bytes)}`;
+}
+
+function base64(bytes: Uint8Array): string {
+  if (typeof Buffer !== "undefined") return Buffer.from(bytes).toString("base64");
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
